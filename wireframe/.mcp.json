@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "wfe": {"command": "${CLAUDE_PLUGIN_ROOT}/bin/room-server", "args": ["wfe"]},
+    "wfs": {"command": "${CLAUDE_PLUGIN_ROOT}/bin/room-server", "args": ["wfs"]},
+    "room": {"command": "${CLAUDE_PLUGIN_ROOT}/bin/room-server", "args": ["room"]}
+  }
+}

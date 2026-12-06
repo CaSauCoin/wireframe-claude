@@ -1,0 +1,40 @@
+{
+ "list_form": {
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__plugin_wireframe_wfs__execute",
+  "tool_input": {
+   "command": "meeting.agenda",
+   "params": {
+    "meeting": "m1"
+   }
+  },
+  "tool_response": [
+   {
+    "type": "text",
+    "text": "{\"meeting_id\":\"m1\",\"state\":\"open\"}"
+   }
+  ],
+  "mcp_server": {
+   "name": "plugin:wireframe:wfs",
+   "source": "plugin"
+  }
+ },
+ "string_form": {
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__plugin_wireframe_wfs__measure",
+  "tool_input": {},
+  "tool_response": "{\"probe\":\"structured-123\"}",
+  "mcp_server": {
+   "name": "plugin:wireframe:wfs",
+   "source": "plugin"
+  }
+ },
+ "with_action_in_structured": {
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__plugin_wireframe_wfs__query",
+  "tool_input": {
+   "command": "document.revision"
+  },
+  "tool_response": "{\"revision\":9,\"action\":77}"
+ }
+}

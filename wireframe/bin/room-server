@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""room-server <wfe|wfs|room> [--room DIR]: the plugin's three MCP servers, as .mcp.json starts them.
+
+The folder Claude works in decides what each one is (roomlib/servers.py): in a meeting room (room.json) the
+PM's scoped servers and the conductor; anywhere else WireFrameEDA and WireFrameShape at the person's own grant.
+No server is started with the chair's flag or drive_ui: every argv goes through roomlib.config.check_argv."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+
+from roomlib import mcp_server, servers, wfe_bridge  # noqa: E402
+
+
+def log(*a):
+    sys.stderr.write("wireframe: " + " ".join(map(str, a)) + "\n")
+    sys.stderr.flush()
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in servers.KINDS:
+        sys.stderr.write("usage: room-server wfe|wfs|room [--room DIR]\n")
+        return 2
+    action = servers.plan(argv[1], argv[2:])
+    version = servers.plugin_version()
+    if action[0] == "exec":
+        os.execvp(action[1][0], action[1])
+    if action[0] == "conductor":
+        os.execv(sys.executable, [sys.executable, os.path.join(HERE, "room-conductor")] + argv[2:])
+    if action[0] == "bridge":
+        return wfe_bridge.serve(action[1], version, log=log)
+    _, name, text, tools = action
+    log(text)
+    mcp_server.Server(name, version, tools, log=log, instructions=text).serve()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
