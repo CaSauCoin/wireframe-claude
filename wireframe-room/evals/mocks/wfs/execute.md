@@ -1,0 +1,1 @@
+{"meeting_id":"m1","state":"open","next_turn":4,"items":[{"id":"P1-W","state":"open","options":[{"id":"P1-W-1"},{"id":"P1-W-2"}]}],"seats":[{"seat":"mechanics","state":"present"},{"seat":"electronics","state":"present"}],"held":true}

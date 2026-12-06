@@ -1,0 +1,29 @@
+{
+  "room": 1,
+  "product": "SK-1 sensor box",
+  "exchange": "/abs/path/to/project/mechanical/link",
+  "boards": [
+    "sk1-main",
+    "sk1-io"
+  ],
+  "wfs": {
+    "cli": "/abs/path/wireframeshape-cli",
+    "port": 7878
+  },
+  "wfe": {
+    "socket": null
+  },
+  "po_language": "vi",
+  "deny_servers": [
+    "wireframe",
+    "wireframeshape",
+    "wireframeshape-live"
+  ],
+  "budget": {
+    "rounds": 3,
+    "pushbacks": 2,
+    "wall_s": 5400,
+    "input_tokens": 20000000,
+    "turn_s": 900
+  }
+}

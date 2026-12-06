@@ -1,0 +1,8 @@
+{
+  "name": "wireframe-room",
+  "version": "0.2.0",
+  "description": "Run a WireFrameShape (WFS) and WireFrameEDA design meeting from Claude. Claude is the project manager, both apps' Penalties are the seats, every seat turn is recorded by code from the app's own reply, and the owner decides.",
+  "author": {"name": "CaSauCoin"},
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": ["wireframeshape", "cad", "design-meeting", "mcp"]
+}

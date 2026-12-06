@@ -1,0 +1,12 @@
+{
+  "name": "wireframe",
+  "owner": {"name": "CaSauCoin"},
+  "metadata": {"description": "WireFrameShape (WFS) plugins for Claude: the design meeting room."},
+  "plugins": [
+    {
+      "name": "wireframe-room",
+      "source": "./wireframe-room",
+      "description": "Run a WireFrameShape (WFS) and WireFrameEDA design meeting from Claude: Claude is the project manager, both apps' Penalties sit as seats, and the owner decides."
+    }
+  ]
+}

@@ -1,0 +1,568 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wireframe-meeting.schema.json",
+  "title": "wireframe-meeting: one design meeting's header, meeting/<meeting_id>/meeting.json (contract 1.4, ADR 0019)",
+  "description": "What the meeting opened on (the brief revision and each design's revision, pinned), who sits at it, its budget, its state, and the chair's questions to the room. The other records sit beside it: agenda.json, turns/<n>.json, options.json, decisions.json, minutes.md. Every file is written under a temporary name and renamed into place. The $defs here are shared by the other meeting records.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "meeting_id",
+    "title",
+    "opened_at",
+    "pin",
+    "seats",
+    "budget",
+    "state"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "description": "The meeting records and the board brief came with contract 1.4 (ADR 0019).",
+      "const": "1.4"
+    },
+    "meeting_id": {
+      "$ref": "#/$defs/meeting_id"
+    },
+    "project_id": {
+      "$ref": "common.schema.json#/$defs/uuid"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "opened_at": {
+      "$ref": "#/$defs/utc"
+    },
+    "pin": {
+      "type": "object",
+      "required": [
+        "brief"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "brief": {
+          "type": "object",
+          "required": [
+            "board_id",
+            "revision",
+            "sha256"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "board_id": {
+              "$ref": "#/$defs/board_id"
+            },
+            "revision": {
+              "$ref": "#/$defs/brief_revision"
+            },
+            "sha256": {
+              "$ref": "common.schema.json#/$defs/sha256"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "description": "Where the brief was read, as given to meeting.start."
+            }
+          }
+        },
+        "wfs": {
+          "type": "object",
+          "required": [
+            "revision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "WireFrameShape's design: its document id and revision."
+        },
+        "wfe": {
+          "type": "object",
+          "required": [],
+          "additionalProperties": false,
+          "properties": {
+            "project": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "revision": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "description": "WireFrameEDA's project and its revision, when its seat says."
+        }
+      },
+      "description": "Step 0: what every turn is pinned to."
+    },
+    "repins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "from",
+          "to",
+          "sha256",
+          "by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "$ref": "#/$defs/utc"
+          },
+          "from": {
+            "$ref": "#/$defs/brief_revision"
+          },
+          "to": {
+            "$ref": "#/$defs/brief_revision"
+          },
+          "sha256": {
+            "$ref": "common.schema.json#/$defs/sha256"
+          },
+          "by": {
+            "const": "chair"
+          },
+          "item": {
+            "$ref": "#/$defs/item_id"
+          }
+        }
+      },
+      "maxItems": 64,
+      "description": "The chair moved the pin to a new brief revision (the revision's agenda item says what it touches). Statements on the old pin stay, marked with it."
+    },
+    "seats": {
+      "type": "object",
+      "required": [
+        "mechanics",
+        "electronics"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mechanics": {
+          "$ref": "#/$defs/seat_state"
+        },
+        "electronics": {
+          "$ref": "#/$defs/seat_state"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "required": [
+        "rounds",
+        "pushbacks",
+        "wall_s",
+        "input_tokens",
+        "turn_s"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "pushbacks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Per item and seat."
+        },
+        "wall_s": {
+          "type": "integer",
+          "minimum": 60,
+          "maximum": 14400,
+          "description": "90 minutes (5400 s) unless the chair extended it."
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 80000000,
+          "description": "Both seats together: 20 M unless the chair extended it."
+        },
+        "turn_s": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 900
+        }
+      },
+      "description": "ADR 0019 section 4: at most 3 rounds, 2 push-backs per item and seat, 15 minutes a turn; 90 minutes and 20 M input tokens until the chair extends them. A meeting may start lower."
+    },
+    "state": {
+      "enum": [
+        "open",
+        "paused",
+        "stopped",
+        "closed"
+      ],
+      "description": "stopped: the chair or a stop rule ended it early; closed: every item decided or deferred."
+    },
+    "closed_at": {
+      "$ref": "#/$defs/utc"
+    },
+    "stop_reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "asks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "n",
+          "text",
+          "items",
+          "at",
+          "by",
+          "answered_by"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/item_id"
+            },
+            "maxItems": 64,
+            "uniqueItems": true
+          },
+          "at": {
+            "$ref": "#/$defs/utc"
+          },
+          "by": {
+            "const": "chair"
+          },
+          "answered_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/turn_ref"
+            },
+            "maxItems": 16
+          }
+        }
+      },
+      "maxItems": 64,
+      "description": "The chair's questions to the room and raised hands, in order; answered_by names the turns that answered."
+    }
+  },
+  "$defs": {
+    "meeting_id": {
+      "description": "The meeting's folder name under meeting/: lower-case letters, digits and '-', at most 64.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "item_id": {
+      "description": "An agenda item's stable id (A1, R2-1, MB-Q6).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+    },
+    "option_id": {
+      "description": "An option's id within its item (A1-3).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+    },
+    "decision_id": {
+      "description": "A chair's decision (MS1-M1-A1-3).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
+    },
+    "question_id": {
+      "description": "A board brief's open question (MB-Q1).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+    },
+    "board_id": {
+      "description": "A board brief's board: a short name the brief gives it (ms1-main), or the WireFrameEDA board's UUID once it has one.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "brief_revision": {
+      "description": "A board brief's revision: a letter, then a number for a revision that only settles questions (A, A1, B, B1). A decision that moves an edge, a hole or a fixed part bumps the letter; one that settles a question bumps the number.",
+      "type": "string",
+      "pattern": "^[A-Z][0-9]{0,3}$"
+    },
+    "seat": {
+      "description": "Who speaks: the chair (the owner), the moderator (Claude), or a seat's Penalty.",
+      "enum": [
+        "chair",
+        "moderator",
+        "mechanics",
+        "electronics"
+      ]
+    },
+    "utc": {
+      "description": "UTC, to the second, so records sort by their text.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "maxItems": 64
+    },
+    "turn_ref": {
+      "description": "A turn of this meeting, by its number (turns/<n>.json).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "call": {
+      "type": "object",
+      "required": [
+        "tool"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "The tool or command that produced the number, as the turn's tool_calls name it (inspect.measure, read_datasheet)."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "The call's id, when the seat's app gives its calls ids."
+        }
+      },
+      "description": "The call of this turn that produced a number."
+    },
+    "number": {
+      "description": "One number a seat states. engine: measured in the seat's own engine in this turn; tool: computed or read by one of the seat's tools in this turn (a datasheet read, a calculator); brief: quoted from the pinned brief (ref names the field); recall: the model's own knowledge, which never reaches the brief. engine and tool numbers name their call, and the conductor refuses a statement that names a call the turn did not make.",
+      "type": "object",
+      "required": [
+        "what",
+        "unit",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "What was measured, between what and what, in which frame."
+        },
+        "value": {
+          "type": "number"
+        },
+        "range": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "mm, mm2, deg, V, mA, MHz, count, ..."
+        },
+        "source": {
+          "enum": [
+            "engine",
+            "tool",
+            "brief",
+            "recall"
+          ]
+        },
+        "call": {
+          "$ref": "#/$defs/call"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "A datasheet and its page, a rule, or the brief's field."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "range"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "enum": [
+                  "engine",
+                  "tool"
+                ]
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "call"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "brief"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "required": [
+              "ref"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "recall"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "call"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "tokens": {
+      "type": "object",
+      "required": [
+        "in",
+        "cache_read",
+        "cache_write",
+        "out"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_write": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "out": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "description": "What a turn used. The input counts do not overlap."
+    },
+    "seat_state": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "present",
+            "absent",
+            "stand_in"
+          ],
+          "description": "stand_in: a labelled stand-in, development builds only."
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "What answers for the seat: WFS's Penalty on its route table, WireFrameEDA's MCP socket."
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Why the seat is absent or a stand-in."
+        }
+      }
+    },
+    "chair_mark": {
+      "type": "object",
+      "required": [
+        "by",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "const": "chair"
+        },
+        "at": {
+          "$ref": "#/$defs/utc"
+        },
+        "via": {
+          "enum": [
+            "wfs",
+            "wfe"
+          ],
+          "description": "The app the chair used."
+        }
+      },
+      "description": "The chair's approval."
+    }
+  }
+}

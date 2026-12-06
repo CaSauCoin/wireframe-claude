@@ -1,0 +1,1 @@
+{"wfs":{"reachable":true,"mode":"app"},"seats":{"mechanics":{"reachable":true,"compatible":true,"protocol":"1.0","allow":"allowed","describe":"app","pins":{"classes":"fresh","chair_rule":"same","seat_rules":"same"}},"electronics":{"reachable":true,"compatible":true,"protocol":"1.0","allow":"allowed","describe":"inferred"}},"turns_in_flight":[],"seats_used":{}}

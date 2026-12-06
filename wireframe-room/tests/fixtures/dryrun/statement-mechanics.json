@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.4",
+  "seat": "mechanics",
+  "items": [
+    {
+      "item": "SK-Q6",
+      "requirements": [
+        "The notch wall keeps 0.40 mm or more to the receptacle's back face."
+      ],
+      "numbers": [
+        {
+          "what": "notch wall to the receptacle back face",
+          "value": 0.55,
+          "unit": "mm",
+          "source": "engine",
+          "call": {
+            "tool": "measure"
+          }
+        },
+        {
+          "what": "wall thickness at the notch",
+          "value": 1.2,
+          "unit": "mm",
+          "source": "engine",
+          "call": {
+            "tool": "measure"
+          }
+        }
+      ],
+      "room_for_other": [
+        "A free strip along the rear edge."
+      ],
+      "questions": [
+        {
+          "to": "electronics",
+          "question": "What is the receptacle's tolerance on its back face?",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "item": "SK-Q7",
+      "requirements": [
+        "The sensor cut-out is at least 9.0 x 6.6 mm."
+      ],
+      "numbers": [
+        {
+          "what": "sensor centre to the nearest cut-out edge",
+          "value": 2.1,
+          "unit": "mm",
+          "source": "engine",
+          "call": {
+            "tool": "measure"
+          }
+        },
+        {
+          "what": "nearest part to the sensor centre",
+          "value": 30.0,
+          "unit": "mm",
+          "source": "engine",
+          "call": {
+            "tool": "body_topology"
+          }
+        }
+      ],
+      "room_for_other": [
+        "A free strip along the rear edge."
+      ]
+    }
+  ],
+  "changed": "nothing"
+}

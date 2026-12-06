@@ -1,0 +1,51 @@
+{
+  "protocol": "1.0",
+  "app_version": "0.0.1",
+  "seat_rules_sha256": "9c994723737095a7cd54972c6f9d0131a0ec02560d870b57ee7ac65448c99483",
+  "app_specific": {
+    "command_classes_sha256": "37a1101f3e0d8c295867001441aecd394573b8327afe0ff51f36535f9bfcade4",
+    "chair_calls": [
+      {
+        "command": "meeting.decide"
+      },
+      {
+        "command": "meeting.defer"
+      },
+      {
+        "command": "meeting.require"
+      },
+      {
+        "command": "meeting.stop"
+      },
+      {
+        "command": "meeting.minutes",
+        "when": {
+          "approve": true
+        }
+      },
+      {
+        "command": "meeting.revise",
+        "when": {
+          "approve": true
+        }
+      },
+      {
+        "command": "meeting.agenda",
+        "when_any": [
+          {
+            "approve": true
+          },
+          {
+            "repin": true
+          },
+          {
+            "extend": "set"
+          },
+          {
+            "one_sided": "set"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wireframe-meeting-statement.schema.json",
+  "title": "wireframe-meeting-statement: what a seat answers in a meeting turn, as JSON (contract 1.4, ADR 0019)",
+  "description": "One block per agenda item it was asked, under the item's own id: requirements, numbers with their sources, the room it leaves the other side, its questions to the other side, answers, challenges, a proposal, and what it did not measure. 'Not measured, because ...' is an answer; a guessed number is not. WFS's mechanics seat returns it from one measure turn, passed through unchanged; WireFrameEDA's consult mode returns it beside the prose.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "seat",
+    "items",
+    "changed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "description": "The meeting records and the board brief came with contract 1.4 (ADR 0019).",
+      "const": "1.4"
+    },
+    "seat": {
+      "enum": [
+        "mechanics",
+        "electronics",
+        "moderator"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "wireframe-meeting.schema.json#/$defs/item_id"
+          },
+          "requirements": {
+            "$ref": "wireframe-meeting.schema.json#/$defs/lines"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "$ref": "wireframe-meeting.schema.json#/$defs/number"
+            },
+            "maxItems": 200
+          },
+          "room_for_other": {
+            "$ref": "wireframe-meeting.schema.json#/$defs/lines",
+            "description": "What this side leaves the other side, with numbers."
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "to",
+                "question"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "to": {
+                  "enum": [
+                    "mechanics",
+                    "electronics",
+                    "moderator",
+                    "chair"
+                  ]
+                },
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "unit": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16
+                }
+              }
+            },
+            "maxItems": 64
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "question",
+                "answer"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              }
+            },
+            "maxItems": 64,
+            "description": "Answers to the questions put to this seat."
+          },
+          "challenges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "claim",
+                "why"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "claim": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "The other side's claim or proposal."
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                "turn": {
+                  "$ref": "wireframe-meeting.schema.json#/$defs/turn_ref"
+                },
+                "number": {
+                  "$ref": "wireframe-meeting.schema.json#/$defs/number"
+                }
+              }
+            },
+            "maxItems": 64
+          },
+          "proposal": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4000
+          },
+          "not_measured": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "what",
+                "why"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                },
+                "why": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "Why, and what would measure it."
+                }
+              }
+            },
+            "maxItems": 64
+          }
+        }
+      },
+      "maxItems": 64,
+      "minItems": 1
+    },
+    "changed": {
+      "const": "nothing",
+      "description": "A meeting turn changes nothing; a seat that changed its design gives an invalid statement."
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.4",
+  "board_id": "sk1-main",
+  "revision": "B1",
+  "date": "2026-01-15",
+  "units": "mm",
+  "name": "SK-1 main board",
+  "product": "SK-1 sensor box (an invented sample product for the dry run)",
+  "source": {
+    "design": "sample/sk1.design",
+    "dxf": "main-board.dxf",
+    "dxf_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "frame": {
+    "name": "board frame, seen from above",
+    "x": "towards the front",
+    "y": "towards the right",
+    "z": "the top side faces up",
+    "origin": "the board's rear-left corner seen from above"
+  },
+  "purpose": "Main board of an invented sensor box: a sensor, a small MCU and one receptacle in the front notch.",
+  "thickness_mm": 1.6,
+  "mounting_holes": [
+    {
+      "ref": "T1",
+      "center_mm": [
+        10.0,
+        10.0
+      ],
+      "diameter_mm": 3.2,
+      "plated": false,
+      "keep_out_mm": 0.5,
+      "why": "pass hole for a standoff"
+    }
+  ],
+  "fixed_parts": [
+    {
+      "ref": "J1",
+      "part": "receptacle RX-120 in the front notch",
+      "fixed_by_mechanics": true,
+      "center_mm": [
+        82.0,
+        20.0
+      ],
+      "rotation_deg": 0.0,
+      "side": "top",
+      "body_mm": [
+        7.0,
+        9.0,
+        3.2
+      ],
+      "source": "default_assumption",
+      "confidence": 0.4
+    }
+  ],
+  "free_to_choose": [
+    "the MCU",
+    "all passives and test points"
+  ],
+  "height_limits": {
+    "top": [],
+    "bottom": []
+  },
+  "keepouts": [],
+  "open_questions": [
+    {
+      "id": "SK-Q6",
+      "question": "Does the notch wall clear the receptacle's back face?",
+      "status": "open"
+    },
+    {
+      "id": "SK-Q7",
+      "question": "Which cut-out does the sensor need?",
+      "status": "open"
+    }
+  ]
+}

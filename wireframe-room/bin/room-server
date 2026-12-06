@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""room-server <wfs|room>: reads <room>/room.json and starts the right program with the right flags.
+`wfs` execs wireframeshape-cli (flags built by roomlib.config.wfs_argv, never --meeting-chair)."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+
+from roomlib import config  # noqa: E402
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] not in ("wfs", "room"):
+        sys.stderr.write("usage: room-server wfs|room [--room DIR]\n")
+        return 2
+    if argv[1] == "room":
+        os.execv(sys.executable, [sys.executable, os.path.join(HERE, "room-conductor")] + argv[2:])
+    room = argv[argv.index("--room") + 1] if "--room" in argv else (os.environ.get("WIREFRAME_ROOM_DIR") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    try:
+        cfg = config.load(room)
+        args = config.wfs_argv(cfg, "pm")
+    except config.ConfigError as e:
+        sys.stderr.write("room-server: %s\n" % e)
+        return 1
+    os.execvp(args[0], args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

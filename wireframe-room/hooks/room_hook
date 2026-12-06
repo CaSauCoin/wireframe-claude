@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""room_hook <Event>: the plugin's hooks, read from stdin. See bin/roomlib/hooks.py."""
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "bin"))
+
+from roomlib import hooks  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(hooks.main(sys.argv))
