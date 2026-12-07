@@ -2,7 +2,7 @@
 
 One protocol for the meeting seats of WireFrameShape (the mechanics seat, WireFrameShape's Penalty) and WireFrameEDA (the electronics seat, WireFrameEDA's Penalty). A design meeting's conductor (the program that asks the seats) speaks it to both apps' lanes. It is based on WireFrameEDA's meeting lane as built: newline-delimited JSON-RPC 2.0 in MCP form, consult turns, polls and stops from any later connection, the person's Allow. Everything new is additive and optional for WireFrameEDA. See [ADR 0019](architecture/ADR/0019-design-meeting.md) section 6 for where it sits in the design meeting.
 
-This document is normative. WireFrameShape serves it through `wireframeshape-cli seat` ([mcp.md](mcp.md)) and the `meeting.lane.*` control methods ([control-protocol.md](control-protocol.md)); the meeting contract is in [contracts](contracts/). Words: "WireFrameEDA" in full in prose; identifiers keep `wfe`. "The conductor" is the program that asks the seats. "The lane" is an app's meeting lane. "The app" is WireFrameShape or WireFrameEDA.
+This document is normative. WireFrameShape serves it through `wfs-mcp-server --meeting-lane` ([mcp.md](mcp.md#the-meeting-lane)) and the `meeting.lane.*` control methods ([control-protocol.md](control-protocol.md)); the meeting contract is in [contracts](contracts/). Words: "WireFrameEDA" in full in prose; identifiers keep `wfe`. "The conductor" is the program that asks the seats. "The lane" is an app's meeting lane. "The app" is WireFrameShape or WireFrameEDA.
 
 ### 1.1 Words
 
@@ -22,10 +22,10 @@ This document is normative. WireFrameShape serves it through `wireframeshape-cli
 
 | | WireFrameEDA | WFS |
 |---|---|---|
-| Binding | AF_UNIX stream socket | the stdio of a child process |
-| Where | `$XDG_RUNTIME_DIR/wireframe/mcp.sock`, else `$HOME/.wireframe/mcp.sock` (Windows: `%LOCALAPPDATA%\wireframe\mcp.sock`, else `%USERPROFILE%\.wireframe\mcp.sock`); `room.json` `wfe.socket` overrides. The path must be shorter than 108 bytes | the program `<wfs.cli> seat --connect 127.0.0.1:<wfs.port>` (`room.json`; defaults `wireframeshape-cli`, 7878). The window must run with that control port (`wireframeshape --control <port>`) |
-| Which lane | `initialize` with `clientInfo.name == "wireframeshape-meeting"` takes the meeting lane | the `seat` subcommand is the lane; it refuses any other `clientInfo.name` than `wireframeshape-meeting` |
-| Who may connect | the same OS user (socket mode 0600 in a 0700 folder; peer uid checked on Linux and macOS) | the same OS user (the window's per-launch control token: `--token`, `--token-file`, `WIREFRAMESHAPE_CONTROL_TOKEN`, else the token file for that port, exactly as `wireframeshape-cli mcp --connect` finds it) |
+| Binding | AF_UNIX stream socket | the stdio of a child process, `wfs-mcp-server --meeting-lane --connect …` (the MCP bridge every package ships), which carries the lane to the window's own MCP session (`mcp.session` kind `seat`) |
+| Where | `$XDG_RUNTIME_DIR/wireframe/mcp.sock`, else `$HOME/.wireframe/mcp.sock` (Windows: `%LOCALAPPDATA%\wireframe\mcp.sock`, else `%USERPROFILE%\.wireframe\mcp.sock`); `room.json` `wfe.socket` overrides. The path must be shorter than 108 bytes | the program `wfs-mcp-server --meeting-lane --connect 127.0.0.1:<wfs.port>` (`room.json` names the program and the port, default 7878). The window must run with that control port (`wireframeshape --control <port>`) |
+| Which lane | `initialize` with `clientInfo.name == "wireframeshape-meeting"` takes the meeting lane | the `--meeting-lane` flag is the lane; it refuses any other `clientInfo.name` than `wireframeshape-meeting` |
+| Who may connect | the same OS user (socket mode 0600 in a 0700 folder; peer uid checked on Linux and macOS) | the same OS user (the window's per-launch control token: `--token`, `--token-file`, `WIREFRAMESHAPE_CONTROL_TOKEN`, else the token file for that port, exactly as `wfs-mcp-server --connect` finds it) |
 | `serverInfo.name` | `wireframe` | `wireframeshape` |
 
 ### 1.4 Connections
@@ -247,7 +247,7 @@ Codes the conductor makes itself, never sent by an app: `unreachable` (cannot co
 
 ### 1.13 Counting
 
-Counted: a turn's start, once, and each common or app read (except `command_classes`). Never counted: `tools/list`, `seat_describe`, polls, `stop`, `command_classes`, and anything refused. `is_busy` may be counted. The seat's own tool calls inside its turn are the app's and are never counted as the conductor's.
+Counted: a turn's start, once, and each common or app read (except `command_classes`). Never counted: `tools/list`, `seat_describe`, polls, `stop`, `command_classes`, and anything refused. `is_busy` may be counted. A call the window refuses before anything runs (no Allow, the lane busy, bad arguments) is given back, and the window grants it; a consult or read it answered, even with an error, ran a turn or a read and stays counted. The seat's own tool calls inside its turn are the app's and are never counted as the conductor's.
 
 ### 1.14 Security invariants
 
