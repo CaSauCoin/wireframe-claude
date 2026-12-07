@@ -104,7 +104,7 @@ class ConductorTests(ConductorBase):
         clients = {c["client"]["name"]: c["argv"] for c in self.fake_lines("clients.jsonl")}
         self.assertEqual(set(clients), {"seat-lane", "wireframe-room-recorder"})
         scope = lambda argv: argv[argv.index("--scope") + 1]
-        self.assertEqual(clients["seat-lane"], [common.FAKE_WFS, "seat", "--connect", "127.0.0.1:7878"])
+        self.assertEqual(clients["seat-lane"], [common.FAKE_WFS, "--meeting-lane", "--connect", "127.0.0.1:7878"])
         self.assertEqual(scope(clients["wireframe-room-recorder"]), "read_project,meeting_records")
         calls = self.fake_lines("calls.jsonl")
         for c in calls:
@@ -532,7 +532,7 @@ class ServerOverPipesTests(common.TempCase):
     def test_meeting_chair_in_room_json_is_refused_and_the_server_says_why(self):
         self.make_room()
         raw = json.load(open(os.path.join(self.room, "room.json")))
-        raw["wfs"]["cli"] = "wireframeshape-cli --meeting-chair wfs"
+        raw["wfs"]["server"] = "wfs-mcp-server --meeting-chair wfs"
         json.dump(raw, open(os.path.join(self.room, "room.json"), "w"))
         c = mcp_client.McpClient("test-pm")
         c.start_process([sys.executable, CONDUCTOR], env=dict(os.environ, WIREFRAME_ROOM_DIR=self.room))

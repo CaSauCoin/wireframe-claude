@@ -4,7 +4,7 @@ description: Preflight for a design meeting: the room's files, WFS, both seats' 
 
 Run these checks now, in order, and print each as PASS or FAIL with what the PO must do. Use only the room's tools. Change nothing.
 
-1. `room.json` is valid, the exchange folder exists and `brief/<board>/<revision>.json` is there for each board to pin. Read them with the Read tool inside the room folder and the exchange folder's listing through `query`/`inspect_design` where the app offers it. If you cannot read the exchange folder, say so; do not guess.
+1. `room.json` is valid (a `wfs.cli` with no `wfs.server` is a FAIL: say plainly that `wfs.server` is missing and that the PO must put the path of `wfs-mcp-server` there, or run `room init --update --wfs-server PATH`), the exchange folder exists and `brief/<board>/<revision>.json` is there for each board to pin. Read them with the Read tool inside the room folder and the exchange folder's listing through `query`/`inspect_design` where the app offers it. If you cannot read the exchange folder, say so; do not guess.
 2. On `wfs`:
    - `version` says `mode: "app"` (a window). A headless session means no chair can confirm: FAIL.
    - `app_status` says signed in and MCP available.

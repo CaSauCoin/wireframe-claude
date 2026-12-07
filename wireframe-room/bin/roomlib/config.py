@@ -14,6 +14,12 @@ DEFAULT_DENY_SERVERS = ["wireframeshape", "wireframeshape-live", "wireframe"]
 SCOPE_PM = "read_project,inspect_geometry,meeting_records"
 SCOPE_RECORD = "read_project,meeting_records"    # the recording child
 FORBIDDEN_WORDS = ("--meeting-chair", "meeting_chair", "drive_ui", "WIREFRAMESHAPE_MEETING_CHAIR")
+DEFAULT_SERVER = "wfs-mcp-server"
+DEV_CLI = "wireframeshape-cli"    # the development CLI: only the dry run (--headless) starts it, and it is never shipped
+MISSING_SERVER = ("wfs.server is missing: room.json has wfs.cli, but WireFrameShape no longer ships a command-line tool and "
+                  "the room does not start it. Put the path of WireFrameShape's MCP bridge in wfs.server "
+                  "(\"wfs\": {\"server\": \"/path/to/wfs-mcp-server\"}, or run room init --update --wfs-server PATH); "
+                  "wfs.cli is kept only for a dry run")
 CLIENT_NAMES = {"record": "wireframe-room-recorder", "pm": "wireframe-room-pm"}
 
 
@@ -60,13 +66,25 @@ def validate(raw):
     _need(isinstance(boards, list) and len(boards) <= 32 and all(isinstance(b, str) and b and len(b) <= 64 for b in boards), "boards must be a short list of ids")
     cfg["boards"] = boards
     wfs = raw.get("wfs", {})
-    _need(isinstance(wfs, dict) and set(wfs) <= {"cli", "port", "orchestrate"}, "wfs takes cli, port, orchestrate")
+    _need(isinstance(wfs, dict) and set(wfs) <= {"server", "cli", "port", "orchestrate"}, "wfs takes server, cli, port, orchestrate")
     port = wfs.get("port", 7878)
     _need(isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535, "wfs.port must be a port number")
-    cli = wfs.get("cli", "wireframeshape-cli")
-    _need(isinstance(cli, str) and cli and "\0" not in cli, "wfs.cli must be a path")
+    for key in ("server", "cli"):
+        v = wfs.get(key, "x")
+        _need(isinstance(v, str) and v and "\0" not in v, "wfs.%s must be a path" % key)
     _need(isinstance(wfs.get("orchestrate", False), bool), "wfs.orchestrate must be true or false")
-    cfg["wfs"] = {"cli": cli, "port": port}
+    dry = raw.get("dryrun", False)
+    _need(isinstance(dry, bool), "dryrun must be true or false")
+    server = wfs.get("server")
+    if server is None and not dry:
+        # wfs.cli (the development CLI) is never started for the PM, the recorder or the lane: say so instead of falling back
+        _need("cli" not in wfs, MISSING_SERVER)
+        server = DEFAULT_SERVER
+    cfg["wfs"] = {"port": port}
+    if server:
+        cfg["wfs"]["server"] = server
+    if "cli" in wfs:
+        cfg["wfs"]["cli"] = wfs["cli"]
     # wfs.orchestrate is still accepted so an old room.json loads, but nothing reads it
     cfg["notes"] = ["wfs.orchestrate is no longer used: the mechanics seat answers on WFS's seat lane"] if "orchestrate" in wfs else []
     wfe = raw.get("wfe", {})
@@ -88,8 +106,6 @@ def validate(raw):
         _need(v <= BUDGET_MAX[k], "budget.%s is above ADR 0019's %d: only the chair extends a budget" % (k, BUDGET_MAX[k]))
         budget[k] = v
     cfg["budget"] = budget
-    dry = raw.get("dryrun", False)
-    _need(isinstance(dry, bool), "dryrun must be true or false")
     cfg["dryrun"] = dry
     return cfg
 
@@ -115,14 +131,18 @@ def wfs_argv(cfg, kind):
     """The argv of a WFS server: kind is pm or record. Built from constants only. (The mechanics seat's lane is seat_lane's.)"""
     _need(kind in ("pm", "record"), "unknown server kind")
     scope = {"pm": SCOPE_PM, "record": SCOPE_RECORD}[kind]
-    argv = [cfg["wfs"]["cli"], "mcp"]
     if cfg.get("dryrun"):
-        argv += ["--headless"]
+        argv = [cfg["wfs"].get("cli") or DEV_CLI, "mcp", "--headless"]     # the one use of the development CLI
     else:
-        argv += ["--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
+        argv = [_server(cfg), "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
     argv += ["--scope", scope, "--allow-path", cfg["exchange"]]
     check_argv(argv)
     return argv
+
+
+def _server(cfg):
+    _need(cfg["wfs"].get("server"), MISSING_SERVER)
+    return cfg["wfs"]["server"]
 
 
 def check_argv(argv):
@@ -145,15 +165,15 @@ def wfe_socket(cfg, env=None):
 
 
 def seat_lane(cfg, seat):
-    """The lane of a seat (seat protocol 1.0): WFS's `seat` subcommand for mechanics, WireFrameEDA's socket for
-    electronics; None in a dry run (the seats are stand-ins). The argv is exactly [cli, "seat", "--connect", "127.0.0.1:<port>"]:
+    """The lane of a seat (seat protocol 1.0): WFS's MCP bridge in its meeting-lane mode for mechanics, WireFrameEDA's socket for
+    electronics; None in a dry run (the seats are stand-ins). The argv is exactly [server, "--meeting-lane", "--connect", "127.0.0.1:<port>"]:
     no scope, no token, no chair."""
     from .seat_client import ProcessLane, SocketLane
     _need(seat in ("mechanics", "electronics"), "unknown seat")
     if cfg.get("dryrun"):
         return None
     if seat == "mechanics":
-        argv = [cfg["wfs"]["cli"], "seat", "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
+        argv = [_server(cfg), "--meeting-lane", "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
         check_argv(argv)
         return ProcessLane(argv)
     return SocketLane(wfe_socket(cfg))

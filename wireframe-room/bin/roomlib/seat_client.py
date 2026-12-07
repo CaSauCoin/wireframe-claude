@@ -33,7 +33,7 @@ class SocketLane:
 
 
 class ProcessLane:
-    """WFS's lane: a child process (`<cli> seat --connect 127.0.0.1:<port>`) speaking on its stdio."""
+    """WFS's lane: a child process (`<server> --meeting-lane --connect 127.0.0.1:<port>`) speaking on its stdio."""
 
     def __init__(self, argv):
         self.argv = list(argv)

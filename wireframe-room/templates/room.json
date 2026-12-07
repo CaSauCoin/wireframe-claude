@@ -7,7 +7,7 @@
     "sk1-io"
   ],
   "wfs": {
-    "cli": "/abs/path/wireframeshape-cli",
+    "server": "/abs/path/wfs-mcp-server",
     "port": 7878
   },
   "wfe": {

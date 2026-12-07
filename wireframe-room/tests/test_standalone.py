@@ -35,7 +35,7 @@ class FakesNeedTheirFolder(common.TempCase):
         import subprocess
         import sys
         env = {k: v for k, v in os.environ.items() if not k.startswith("FAKE_")}
-        for argv in ([common.FAKE_WFS, "mcp"], [common.FAKE_WFS, "seat", "--connect", "127.0.0.1:1"]):
+        for argv in ([common.FAKE_WFS, "--connect", "127.0.0.1:1"], [common.FAKE_WFS, "--meeting-lane", "--connect", "127.0.0.1:1"]):
             p = subprocess.run([sys.executable] + argv, cwd=self.tmp, env=env, input=b"", capture_output=True, timeout=30)
             self.assertEqual(p.returncode, 2, argv)
             self.assertIn(b"FAKE_DIR", p.stderr)

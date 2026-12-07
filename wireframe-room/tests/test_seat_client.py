@@ -163,7 +163,7 @@ class TurnTests(LaneCase):
         with self.assertRaises(SeatError) as cx:
             client.describe()
         self.assertEqual(cx.exception.code, "unreachable")
-        self.assertEqual(SeatClient("mechanics", ProcessLane(["/nonexistent/cli", "seat"])).read("design_status").code, "unreachable")
+        self.assertEqual(SeatClient("mechanics", ProcessLane(["/nonexistent/server", "--meeting-lane"])).read("design_status").code, "unreachable")
 
     def test_the_client_never_calls_a_tool_the_lane_does_not_have(self):
         fake, client = self.socket_seat("wfe")

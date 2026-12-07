@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""A stand-in for `wireframeshape-cli`: `mcp ...` is the PM's and the recorder's server (a scripted meeting and a record of
-every call; FAKE_DIR is where it logs: argv-<pid>.json, calls.jsonl, turns.jsonl); `seat --connect ...` is WFS's seat lane
-(tests/fakes/fake_seat.py on stdio; FAKE_SEAT_WFS is its script as JSON, its jobs and log live in FAKE_DIR/seat-wfs).
-Test use only."""
+"""A stand-in for `wfs-mcp-server`, WFS's MCP bridge: with flags only it is the PM's and the recorder's server (a scripted
+meeting and a record of every call; FAKE_DIR is where it logs: argv-<pid>.json, calls.jsonl, turns.jsonl); with
+`--meeting-lane --connect ...` it is WFS's seat lane (tests/fakes/fake_seat.py on stdio; FAKE_SEAT_WFS is its script as JSON, its jobs and log live in FAKE_DIR/seat-wfs).
+Like the real bridge it exits with code 2 on anything that is not a flag, such as a leading `mcp` or `seat`.
+Only `mcp --headless` (the development CLI's dry-run server, which the conductor's dry-run tests use) is accepted as a leading word. Test use only."""
 import json
 import os
 import sys
@@ -60,7 +61,11 @@ def main_seat():
 
 
 def main():
-    if sys.argv[1:2] == ["seat"]:
+    dev_cli = sys.argv[1:3] == ["mcp", "--headless"]       # the development CLI's dry-run server, the only use of `mcp`
+    if sys.argv[1:2] and not sys.argv[1].startswith("--") and not dev_cli:
+        sys.stderr.write("fake_wfs_mcp: unexpected argument %r (the bridge takes flags only)\n" % sys.argv[1])
+        sys.exit(2)
+    if "--meeting-lane" in sys.argv:
         return main_seat()
     with open(os.path.join(D, "argv-%d.json" % os.getpid()), "w") as f:
         json.dump(sys.argv, f)

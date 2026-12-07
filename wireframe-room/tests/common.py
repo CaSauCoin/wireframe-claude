@@ -45,9 +45,11 @@ class TempCase(unittest.TestCase):
         os.makedirs(os.path.join(room, "meetings", "m1", "prompts"), exist_ok=True)
         os.makedirs(os.path.join(ex, "meeting"), exist_ok=True)
         raw = {"room": 1, "product": "SK-1", "exchange": ex, "boards": ["sk1-main"],
-               "wfs": {"cli": FAKE_WFS, "port": 7878}, "wfe": {"socket": os.path.join(self.tmp, "wfe.sock")},
+               "wfs": {"server": FAKE_WFS, "port": 7878}, "wfe": {"socket": os.path.join(self.tmp, "wfe.sock")},
                "po_language": "vi", "budget": {"turn_s": 900}}
         raw.update(over)
+        if over.get("dryrun") and "wfs" not in over:
+            raw["wfs"] = {"cli": FAKE_WFS, "port": 7878}      # a dry run starts the development CLI: the fake stands in for it
         with open(os.path.join(room, "room.json"), "w") as f:
             json.dump(raw, f)
         self.fake_dir = os.path.join(self.tmp, "fake")

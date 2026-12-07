@@ -15,7 +15,7 @@ class ConfigTests(common.TempCase):
         self.assertIn("wireframeshape", cfg["deny_servers"])
 
     def test_refuses_meeting_chair_and_drive_ui_anywhere(self):
-        for bad in ({"note": "--meeting-chair wfs"}, {"wfs": {"cli": "x", "port": 1, "orchestrate": False}, "deny_servers": ["drive_ui"]},
+        for bad in ({"note": "--meeting-chair wfs"}, {"wfs": {"server": "x", "port": 1, "orchestrate": False}, "deny_servers": ["drive_ui"]},
                     {"product": "WIREFRAMESHAPE_MEETING_CHAIR"}):
             raw = {"room": 1, "exchange": "/tmp/x"}
             raw.update(bad)
@@ -43,6 +43,8 @@ class ConfigTests(common.TempCase):
         want = {"pm": "read_project,inspect_geometry,meeting_records", "record": "read_project,meeting_records"}
         for kind, scope in want.items():
             argv = config.wfs_argv(cfg, kind)
+            self.assertEqual(argv, [common.FAKE_WFS, "--connect", "127.0.0.1:7878", "--scope", scope, "--allow-path", cfg["exchange"]])
+            self.assertNotIn("mcp", argv)
             flat = " ".join(argv)
             self.assertNotIn("meeting-chair", flat)
             self.assertNotIn("drive_ui", flat)
@@ -55,24 +57,27 @@ class ConfigTests(common.TempCase):
         for s in ("create_draft", "commit_document", "export_file", "sync_to_wfe"):
             self.assertNotIn(s, config.SCOPE_PM)
         with self.assertRaises(config.ConfigError):
-            config.check_argv(["wireframeshape-cli", "mcp", "--meeting-chair", "wfs"])
+            config.check_argv(["wfs-mcp-server", "--meeting-chair", "wfs"])
+        for word in config.FORBIDDEN_WORDS:
+            with self.assertRaises(config.ConfigError, msg=word):
+                config.check_argv(["wfs-mcp-server", "--meeting-lane", "--connect", "127.0.0.1:1", word])
 
     def test_no_seat_argv_carries_a_scope_or_the_chair(self):
-        cfg = self.make_room(wfs={"cli": "/x/wireframeshape-cli", "port": 7001})
+        cfg = self.make_room(wfs={"server": "/x/wfs-mcp-server", "port": 7001})
         lane = config.seat_lane(cfg, "mechanics")
-        self.assertEqual(lane.argv, ["/x/wireframeshape-cli", "seat", "--connect", "127.0.0.1:7001"])
+        self.assertEqual(lane.argv, ["/x/wfs-mcp-server", "--meeting-lane", "--connect", "127.0.0.1:7001"])
         self.assertEqual(config.seat_lane(cfg, "electronics").path, cfg["wfe"]["socket"])
         self.assertIsNone(config.seat_lane(self.make_room(dryrun=True), "mechanics"))
         with self.assertRaises(config.ConfigError):
             config.seat_lane(cfg, "chair")
-        hostile = self.make_room(wfs={"cli": "/x/cli", "port": 7001})
-        hostile["wfs"]["cli"] = "/x/cli --meeting-chair"
+        hostile = self.make_room(wfs={"server": "/x/server", "port": 7001})
+        hostile["wfs"]["server"] = "/x/server --meeting-chair"
         with self.assertRaises(config.ConfigError):
             config.seat_lane(hostile, "mechanics")
 
     def test_wfs_orchestrate_is_accepted_ignored_and_not_written(self):
         cfg = config.validate({"room": 1, "exchange": "/tmp/x", "wfs": {"orchestrate": True}})
-        self.assertEqual(cfg["wfs"], {"cli": "wireframeshape-cli", "port": 7878})
+        self.assertEqual(cfg["wfs"], {"server": "wfs-mcp-server", "port": 7878})
         self.assertIn("no longer used", " ".join(cfg["notes"]))
         self.assertNotIn("orchestrate", init.room_json(cfg)["wfs"])
         self.assertEqual(config.validate({"room": 1, "exchange": "/tmp/x"})["notes"], [])
@@ -90,6 +95,28 @@ class ConfigTests(common.TempCase):
         self.assertNotIn("meeting-chair", tmpl)
         self.assertNotIn("drive_ui", tmpl)
 
+    def test_a_room_json_with_only_the_old_wfs_cli_says_wfs_server_is_missing(self):
+        raw = {"room": 1, "exchange": "/tmp/x", "wfs": {"cli": "/x/wireframeshape-cli", "port": 7878}}
+        with self.assertRaises(config.ConfigError) as cx:
+            config.validate(raw)
+        self.assertIn("wfs.server is missing", str(cx.exception))
+        self.assertIn("wfs-mcp-server", str(cx.exception))
+        room = os.path.join(self.tmp, "old")
+        os.makedirs(room)
+        json.dump(raw, open(os.path.join(room, "room.json"), "w"))
+        self.assertTrue(any("wfs.server is missing" in p for p in init.check(room)))
+        p = subprocess.run([sys.executable, os.path.join(common.PLUGIN, "bin", "room"), "check-config", room], capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("wfs.server is missing", p.stdout)
+        p = subprocess.run([sys.executable, os.path.join(common.PLUGIN, "bin", "room-server"), "wfs", "--room", room], capture_output=True, text=True, timeout=30)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("wfs.server is missing", p.stderr)
+        # with both keys, the server is started and the cli stays for the dry run
+        both = config.validate(dict(raw, wfs={"cli": "/x/cli", "server": "/x/srv", "port": 7001}))
+        self.assertEqual(both["wfs"], {"cli": "/x/cli", "server": "/x/srv", "port": 7001})
+        self.assertEqual(config.wfs_argv(both, "pm")[0], "/x/srv")
+        self.assertEqual(config.seat_lane(both, "mechanics").argv[0], "/x/srv")
+
     def test_wfe_socket_follows_wfe_socket_path(self):
         cfg = {"wfe": {"socket": None}}
         self.assertEqual(config.wfe_socket(cfg, {"XDG_RUNTIME_DIR": "/run/u", "HOME": "/h"}), "/run/u/wireframe/mcp.sock")
@@ -98,8 +125,9 @@ class ConfigTests(common.TempCase):
         self.assertEqual(config.wfe_socket({"wfe": {"socket": "/s"}}, {}), "/s")
 
     def test_dryrun_argv_is_headless_and_still_scoped(self):
-        cfg = self.make_room(dryrun=True)
+        cfg = self.make_room(dryrun=True, wfs={"cli": "/x/wireframeshape-cli", "port": 7878})
         argv = config.wfs_argv(cfg, "record")
+        self.assertEqual(argv[:3], ["/x/wireframeshape-cli", "mcp", "--headless"])    # the development CLI, the dry run only
         self.assertIn("--headless", argv)
         self.assertNotIn("--connect", argv)
         self.assertEqual(argv[argv.index("--scope") + 1], config.SCOPE_RECORD)
@@ -145,6 +173,19 @@ class InitTests(common.TempCase):
         with self.assertRaises(config.ConfigError):
             init.init(folder, ex)
         init.init(folder, ex, update=True)
+
+    def test_init_takes_wfs_server_and_writes_it(self):
+        ex = os.path.join(self.tmp, "ex5")
+        os.makedirs(ex)
+        r = subprocess.run([sys.executable, os.path.join(common.PLUGIN, "bin", "room"), "init", os.path.join(self.tmp, "r5"), "--exchange", ex,
+                            "--wfs-server", "/opt/wfs/wfs-mcp-server"], env=dict(os.environ, HOME=self.tmp), capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        w = json.load(open(os.path.join(self.tmp, "r5", "room.json")))["wfs"]
+        self.assertEqual(w, {"server": "/opt/wfs/wfs-mcp-server", "port": 7878})
+        d = init.init(os.path.join(self.tmp, "r6"), ex)
+        self.assertEqual(json.load(open(d[0]))["wfs"]["server"], "wfs-mcp-server")
+        init.init(os.path.join(self.tmp, "r7"), ex, dryrun=True, wfs_cli="/x/wireframeshape-cli")
+        self.assertEqual(json.load(open(os.path.join(self.tmp, "r7", "room.json")))["wfs"], {"cli": "/x/wireframeshape-cli", "port": 7878})
 
     def test_init_writes_the_marketplace_with_auto_update_and_update_keeps_other_keys(self):
         ex = os.path.join(self.tmp, "ex4")
