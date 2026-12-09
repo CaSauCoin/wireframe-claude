@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""wireframe: the person's own setup of the WireFrame plugin, outside meeting rooms.
+
+  wireframe check [--dir DIR] [--json]       what the plugin runs in DIR, whether the apps answer, what is to do
+  wireframe setup [--wfs-server PATH] [--wfs-port N] [--wfe-socket PATH] [--wfe-bridge PATH] [--clear KEY]... [--find]
+
+setup writes only the settings file (<config home>/wireframe/claude.json); --find fills wfs_server from PATH.
+Meeting rooms keep their own settings in room.json (bin/room init)."""
+import argparse
+import json
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from roomlib import userconfig, worksetup  # noqa: E402
+
+
+def show_check(res):
+    print("folder:   %s (%s)" % (res["folder"], res["mode"]))
+    print("settings: %s" % res["settings_file"])
+    for kind, d in res["servers"].items():
+        if "tools" in d:
+            what = "no meeting here; tools " + ", ".join(d["tools"])
+        else:
+            what = d.get("runs") if "runs" in d else "off: " + d.get("off", "")
+        if isinstance(what, list):
+            what = " ".join(what)
+        extra = ""
+        if "app_running" in d:
+            extra = " (WireFrameEDA %s)" % ("is up" if d["app_running"] else "is not running")
+        if "window_answers" in d:
+            extra = " (window on port %d %s)" % (d["window_port"], "answers" if d["window_answers"] else "does not answer")
+        print("  %-4s  %s%s" % (kind, what, extra))
+    for t in res["todo"]:
+        print("to do: " + t)
+    print("ready" if res["ready"] else "not ready")
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="wireframe", description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check")
+    c.add_argument("--dir")
+    c.add_argument("--json", action="store_true")
+    s = sub.add_parser("setup")
+    s.add_argument("--wfs-server")
+    s.add_argument("--wfs-port", type=int)
+    s.add_argument("--wfe-socket")
+    s.add_argument("--wfe-bridge")
+    s.add_argument("--clear", action="append", default=[], choices=sorted(worksetup.NAMES))
+    s.add_argument("--find", action="store_true", help="take wfs-mcp-server from PATH")
+    a = ap.parse_args(argv[1:])
+    if a.cmd == "check":
+        res = worksetup.check(a.dir)
+        if a.json:
+            print(json.dumps(res, indent=2))
+        else:
+            show_check(res)
+        return 0 if res["ready"] else 1
+    changes = {}
+    for key in ("wfs_server", "wfs_port", "wfe_socket", "wfe_bridge"):
+        v = getattr(a, key)
+        if v is not None:
+            changes[key] = os.path.abspath(v) if isinstance(v, str) else v
+    if a.find and "wfs_server" not in changes:
+        found = shutil.which("wfs-mcp-server")
+        if not found:
+            sys.stderr.write("wireframe: wfs-mcp-server is not on PATH; give --wfs-server\n")
+            return 1
+        changes["wfs_server"] = os.path.realpath(found)
+    for k in a.clear:
+        changes[k] = None
+    if not changes:
+        res = userconfig.load()
+        print(json.dumps({"settings_file": userconfig.path(), "settings": res}, indent=2))
+        return 0
+    try:
+        out = worksetup.apply(changes)
+    except userconfig.UserConfigError as e:
+        sys.stderr.write("wireframe: %s\n" % e)
+        return 1
+    print("saved %s" % out["saved"])
+    print(out["next"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,37 @@
+{
+  "extraKnownMarketplaces": {
+    "wireframe": {
+      "source": {
+        "source": "github",
+        "repo": "CaSauCoin/wireframe-claude"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "wireframe@wireframe": true
+  },
+  "permissions": {
+    "deny": [
+      "Bash",
+      "mcp__wireframe__*",
+      "mcp__wireframeshape__*",
+      "mcp__wireframeshape-live__*"
+    ],
+    "allow": [
+      "mcp__plugin_wireframe_room__*",
+      "mcp__plugin_wireframe_wfs__inspect_design",
+      "mcp__plugin_wireframe_wfs__measure",
+      "mcp__plugin_wireframe_wfs__query",
+      "mcp__plugin_wireframe_wfs__look",
+      "mcp__plugin_wireframe_wfs__version",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfe__design_status",
+      "mcp__plugin_wireframe_wfe__read_design",
+      "mcp__plugin_wireframe_wfe__read_guide",
+      "mcp__plugin_wireframe_wfe__is_busy",
+      "mcp__plugin_wireframe_wfe__pipeline_status",
+      "mcp__plugin_wireframe_wfe__wfe_wfs_link_status"
+    ]
+  }
+}
