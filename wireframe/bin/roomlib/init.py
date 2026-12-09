@@ -52,11 +52,18 @@ def room_json(cfg):
     return out
 
 
-def init(folder, exchange, wfs_cli="wireframeshape-cli", wfs_port=7878, boards=(), product="", po_language="vi", update=False, dryrun=False):
+def init(folder, exchange, wfs_server=config.DEFAULT_SERVER, wfs_port=7878, boards=(), product="", po_language="vi", update=False, dryrun=False, wfs_cli=None):
     """Create the room folder. Returns the paths written. ConfigError on a bad value or an existing room."""
     folder = os.path.abspath(folder)
+    wfs = {"port": wfs_port}
+    if dryrun and wfs_cli:
+        wfs["cli"] = wfs_cli                  # a dry run starts the development CLI and nothing else
+    else:
+        wfs["server"] = wfs_server
+        if wfs_cli:
+            wfs["cli"] = wfs_cli
     cfg = config.validate({"room": 1, "product": product, "exchange": os.path.abspath(exchange), "boards": list(boards),
-                           "wfs": {"cli": wfs_cli, "port": wfs_port}, "po_language": po_language, "dryrun": bool(dryrun)})
+                           "wfs": wfs, "po_language": po_language, "dryrun": bool(dryrun)})
     rj = os.path.join(folder, "room.json")
     st = os.path.join(folder, ".claude", "settings.json")
     if (os.path.exists(rj) or os.path.exists(st)) and not update:

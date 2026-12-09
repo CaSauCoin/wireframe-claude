@@ -158,19 +158,19 @@ class WorkMode(common.TempCase):
         return servers.plan(kind, ["--room", folder or self.work], self.env, **kw)
 
     def test_settings_round_trip_and_refusals(self):
-        self.assertEqual(userconfig.load(self.env), {"wfs": {"cli": None, "port": None}, "wfe": {"socket": None, "bridge": None}})
-        cli = program(self.tmp, "wireframeshape-cli")
-        out = worksetup.apply({"wfs_cli": cli, "wfs_port": 7878}, self.env)
+        self.assertEqual(userconfig.load(self.env), {"wfs": {"server": None, "cli": None, "port": None}, "wfe": {"socket": None, "bridge": None}})
+        cli = program(self.tmp, "wfs-mcp-server")
+        out = worksetup.apply({"wfs_server": cli, "wfs_port": 7878}, self.env)
         self.assertEqual(out["saved"], os.path.join(self.tmp, "cfg", "wireframe", "claude.json"))
-        self.assertEqual(userconfig.load(self.env)["wfs"], {"cli": cli, "port": 7878})
+        self.assertEqual(userconfig.load(self.env)["wfs"], {"server": cli, "cli": None, "port": 7878})
         worksetup.apply({"wfs_port": None}, self.env)
-        self.assertEqual(common.load_json(out["saved"]), {"wfs": {"cli": cli}})
-        for bad in ({"wfs_cli": "relative/cli"}, {"wfs_cli": os.path.join(self.tmp, "missing")}, {"what": 1}):
+        self.assertEqual(common.load_json(out["saved"]), {"wfs": {"server": cli}})
+        for bad in ({"wfs_server": "relative/server"}, {"wfs_server": os.path.join(self.tmp, "missing")}, {"what": 1}):
             with self.assertRaises(userconfig.UserConfigError):
                 worksetup.apply(bad, self.env)
         other = program(self.tmp, "sh-wrapper")
         with self.assertRaises(userconfig.UserConfigError):      # an agent's call names the program itself
-            worksetup.apply({"wfs_cli": other}, self.env, strict_names=True)
+            worksetup.apply({"wfs_server": other}, self.env, strict_names=True)
         with open(out["saved"], "w") as f:
             f.write('{"wfs": {"cli": "/x", "chair": true}}')
         with self.assertRaises(userconfig.UserConfigError):
@@ -178,27 +178,45 @@ class WorkMode(common.TempCase):
         self.assertEqual(self.plan("wfs")[0], "notice")         # a broken settings file starts nothing
         self.assertIn("not usable", self.plan("wfs")[2])
 
+    def test_the_work_server_is_the_bridge_never_the_development_cli(self):
+        os.makedirs(os.path.join(self.tmp, "nobin"))
+        program(os.path.join(self.tmp, "nobin"), "wireframeshape-cli")      # a CLI on PATH is not looked for
+        self.assertEqual(self.plan("wfs")[0], "notice")
+        self.assertIn("wfs-mcp-server", self.plan("wfs")[2])
+        bridge = program(self.tmp, "wfs-mcp-server")
+        self.env["WIREFRAME_WFS_SERVER"] = bridge                           # its own environment name
+        self.assertEqual(self.plan("wfs"), ("exec", [bridge]))
+        self.env["WIREFRAME_WFS_SERVER"] = os.path.join(self.tmp, "missing")
+        self.assertEqual(self.plan("wfs")[0], "notice")
+        del self.env["WIREFRAME_WFS_SERVER"]
+        self.assertEqual(self.plan("wfs")[0], "notice")
+        os.makedirs(os.path.dirname(userconfig.path(self.env)))
+        with open(userconfig.path(self.env), "w") as f:                     # an old file with wfs.cli loads; the CLI is never started
+            json.dump({"wfs": {"cli": program(self.tmp, "old-cli")}}, f)
+        self.assertEqual(self.plan("wfs")[0], "notice")
+        self.assertEqual(servers.wfs_work_argv("/x/wfs-mcp-server", 7001), ["/x/wfs-mcp-server", "--connect", "127.0.0.1:7001"])
+
     def test_settings_file_place(self):
         self.assertEqual(userconfig.path({"HOME": "/h"}), "/h/.config/wireframe/claude.json")
         self.assertEqual(userconfig.path({"XDG_CONFIG_HOME": "/c", "HOME": "/h"}), "/c/wireframe/claude.json")
 
     def test_work_servers(self):
-        self.assertEqual(self.plan("wfs")[0], "notice")         # no CLI anywhere: a server that says how to set it
+        self.assertEqual(self.plan("wfs")[0], "notice")         # no bridge anywhere: a server that says how to set it
         self.assertIn("wireframe-setup", self.plan("wfs")[2])
-        cli = program(self.tmp, "wireframeshape-cli")
-        worksetup.apply({"wfs_cli": cli}, self.env)
-        self.assertEqual(self.plan("wfs"), ("exec", [cli, "mcp"]))
+        cli = program(self.tmp, "wfs-mcp-server")
+        worksetup.apply({"wfs_server": cli}, self.env)
+        self.assertEqual(self.plan("wfs"), ("exec", [cli]))
         worksetup.apply({"wfs_port": 7999}, self.env)
-        self.assertEqual(self.plan("wfs"), ("exec", [cli, "mcp", "--connect", "127.0.0.1:7999"]))
+        self.assertEqual(self.plan("wfs"), ("exec", [cli, "--connect", "127.0.0.1:7999"]))
         self.env["WIREFRAME_WFS_PORT"] = "8001"
         self.assertEqual(self.plan("wfs")[1][-1], "127.0.0.1:8001")
         self.env["WIREFRAME_WFS_PORT"] = "port"
         self.assertEqual(self.plan("wfs")[0], "notice")
         del self.env["WIREFRAME_WFS_PORT"]
         os.makedirs(os.path.join(self.tmp, "nobin"))
-        on_path = program(os.path.join(self.tmp, "nobin"), "wireframeshape-cli")
-        worksetup.apply({"wfs_cli": None, "wfs_port": None}, self.env)
-        self.assertEqual(self.plan("wfs"), ("exec", [on_path, "mcp"]))
+        on_path = program(os.path.join(self.tmp, "nobin"), "wfs-mcp-server")
+        worksetup.apply({"wfs_server": None, "wfs_port": None}, self.env)
+        self.assertEqual(self.plan("wfs"), ("exec", [on_path]))
         self.assertEqual(self.plan("wfe"), ("bridge", os.path.join(self.tmp, "run", "wireframe", "mcp.sock")))
         self.env["WIREFRAME_WFE_SOCKET"] = "/s/mcp.sock"
         self.assertEqual(self.plan("wfe"), ("bridge", "/s/mcp.sock"))
@@ -227,7 +245,7 @@ class WorkMode(common.TempCase):
 
     def test_a_room_folder_keeps_the_room_servers(self):
         cfg = self.make_room()
-        worksetup.apply({"wfs_cli": program(self.tmp, "wireframeshape-cli"), "wfs_port": 9}, self.env)  # never widens a room
+        worksetup.apply({"wfs_server": program(self.tmp, "wfs-mcp-server"), "wfs_port": 9}, self.env)  # never widens a room
         self.assertEqual(self.plan("wfs", self.room), ("exec", config.wfs_argv(cfg, "pm")))
         self.assertIn(config.SCOPE_PM, self.plan("wfs", self.room)[1])
         self.assertEqual(self.plan("wfe", self.room), ("bridge", cfg["wfe"]["socket"]))
@@ -238,8 +256,8 @@ class WorkMode(common.TempCase):
         self.assertEqual(self.plan("wfe", self.room)[0], "notice")
 
     def test_no_server_carries_the_chair(self):
-        cli = program(self.tmp, "wireframeshape-cli")
-        worksetup.apply({"wfs_cli": cli, "wfs_port": 7878}, self.env)
+        cli = program(self.tmp, "wfs-mcp-server")
+        worksetup.apply({"wfs_server": cli, "wfs_port": 7878}, self.env)
         argvs = [self.plan(k)[1] for k in ("wfs",)]
         self.make_room()
         argvs.append(self.plan("wfs", self.room)[1])
@@ -258,7 +276,7 @@ class WorkMode(common.TempCase):
         os.makedirs(os.path.join(self.tmp, "run", "wireframe"))
         app = FakeWfe(os.path.join(self.tmp, "run", "wireframe", "mcp.sock"))
         self.addCleanup(app.quit)
-        worksetup.apply({"wfs_cli": program(self.tmp, "wireframeshape-cli")}, self.env)
+        worksetup.apply({"wfs_server": program(self.tmp, "wfs-mcp-server")}, self.env)
         res = worksetup.check(self.work, self.env)
         self.assertTrue(res["servers"]["wfe"]["app_running"])
         self.assertTrue(res["ready"], res["todo"])
@@ -379,22 +397,22 @@ class Bridge(common.TempCase):
         self.assertIn("not a design meeting room", init["instructions"])
         names = [t["name"] for t in c.answer(c.request("tools/list"))["result"]["tools"]]
         self.assertEqual(names, ["room_state", "wireframe_check", "wireframe_setup"])
-        r = c.answer(c.request("tools/call", {"name": "wireframe_setup", "arguments": {"wfs_cli": "/bin/sh"}}))["result"]
+        r = c.answer(c.request("tools/call", {"name": "wireframe_setup", "arguments": {"wfs_server": "/bin/sh"}}))["result"]
         self.assertTrue(r["isError"])                       # an agent's setup names the program itself
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "cfg", "wireframe", "claude.json")))
         r = c.answer(c.request("tools/call", {"name": "wireframe_check", "arguments": {}}))["result"]
         self.assertEqual(r["structuredContent"]["mode"], "work")
 
     def test_wireframe_cli(self):
-        cli = program(self.tmp, "wireframeshape-cli")
-        out = subprocess.run([sys.executable, WIREFRAME, "setup", "--wfs-cli", cli, "--wfs-port", "7000"], env=self.env, capture_output=True, text=True)
+        cli = program(self.tmp, "wfs-mcp-server")
+        out = subprocess.run([sys.executable, WIREFRAME, "setup", "--wfs-server", cli, "--wfs-port", "7000"], env=self.env, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertEqual(userconfig.load(self.env)["wfs"], {"cli": cli, "port": 7000})
+        self.assertEqual(userconfig.load(self.env)["wfs"], {"server": cli, "cli": None, "port": 7000})
         out = subprocess.run([sys.executable, WIREFRAME, "check", "--json"], env=self.env, capture_output=True, text=True)
         res = json.loads(out.stdout)
-        self.assertEqual(res["servers"]["wfs"]["runs"], [cli, "mcp", "--connect", "127.0.0.1:7000"])
+        self.assertEqual(res["servers"]["wfs"]["runs"], [cli, "--connect", "127.0.0.1:7000"])
         self.assertEqual(out.returncode, 1)                 # neither app is up here
-        out = subprocess.run([sys.executable, WIREFRAME, "setup", "--wfs-cli", "/nope/cli"], env=self.env, capture_output=True, text=True)
+        out = subprocess.run([sys.executable, WIREFRAME, "setup", "--wfs-server", "/nope/server"], env=self.env, capture_output=True, text=True)
         self.assertEqual(out.returncode, 1)
 
     def test_server_instructions(self):

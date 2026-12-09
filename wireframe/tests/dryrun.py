@@ -60,7 +60,7 @@ class Run:
     # ---- setup
     def write_room(self):
         from roomlib import init
-        init.init(self.room, self.ex, self.cli, 7878, ["sk1-main"], "SK-1 sensor box (dry run)", "vi", dryrun=True)
+        init.init(self.room, self.ex, config.DEFAULT_SERVER, 7878, ["sk1-main"], "SK-1 sensor box (dry run)", "vi", dryrun=True, wfs_cli=self.cli)
         os.makedirs(os.path.join(self.room, "standins"))
         mech = json.load(open(os.path.join(FIX, "statement-mechanics.json")))
         elec = json.load(open(os.path.join(FIX, "statement-electronics.json")))

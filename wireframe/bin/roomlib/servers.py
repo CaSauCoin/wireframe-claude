@@ -5,7 +5,7 @@ In a meeting room (a folder with room.json):
   wfe   the bridge to WireFrameEDA's socket; the room's guard lets the PM call only its read tools
   room  the conductor
 Anywhere else, the person's own work:
-  wfs   `wireframeshape-cli mcp` (with --connect when a port is set) at the person's own grant
+  wfs   `wfs-mcp-server` (with --connect when a port is set) at the person's own grant
   wfe   the bridge to WireFrameEDA's socket, at the app's own grant
   room  a server whose only tool says this folder is not a meeting room and how to make one
 
@@ -18,7 +18,7 @@ import socket
 from . import config, userconfig
 
 KINDS = ("wfs", "wfe", "room")
-SETUP = "Run /wireframe-setup in Claude, or `<plugin>/bin/wireframe setup --wfs-cli <path>` in a terminal."
+SETUP = "Run /wireframe-setup in Claude, or `<plugin>/bin/wireframe setup --wfs-server <path>` in a terminal."
 NO_ROOM = ("This folder is not a design meeting room (it has no room.json), so the room's tools are off here. "
            "WireFrameShape (`wfs`) and WireFrameEDA (`wfe`) work as your own tools. To hold a meeting, make a room "
            "folder with `<plugin>/bin/room init <folder> --exchange <exchange folder> ...` and open Claude there.")
@@ -72,8 +72,8 @@ def _port(env, user):
     return user["wfs"]["port"]
 
 
-def wfs_work_argv(cli, port):
-    argv = [cli, "mcp"]
+def wfs_work_argv(server, port):
+    argv = [server]
     if port:
         argv += ["--connect", "127.0.0.1:%d" % port]
     config.check_argv(argv)
@@ -116,15 +116,16 @@ def plan(kind, argv, env=None, windows=None):
     if kind == "wfe":
         sock = env.get("WIREFRAME_WFE_SOCKET") or user["wfe"]["socket"] or config.default_wfe_socket(env, windows)
         return _wfe(sock, env.get("WIREFRAME_WFE_BRIDGE") or user["wfe"]["bridge"], env, windows)
-    cli = env.get("WIREFRAME_WFS_CLI") or user["wfs"]["cli"]
-    if cli:
-        if not (os.path.isfile(cli) and os.access(cli, os.X_OK)):
-            return _notice("wfs", "WireFrameShape's CLI set in your settings, %s, is not a program. %s" % (cli, SETUP))
+    server = env.get("WIREFRAME_WFS_SERVER") or user["wfs"]["server"]
+    if server:
+        if not (os.path.isfile(server) and os.access(server, os.X_OK)):
+            return _notice("wfs", "WireFrameShape's MCP bridge set in your settings, %s, is not a program. %s" % (server, SETUP))
     else:
-        cli = shutil.which("wireframeshape-cli", path=env.get("PATH"))
-        if not cli:
-            return _notice("wfs", "WireFrameShape's CLI (wireframeshape-cli) was not found on PATH, so its tools are off. %s" % SETUP)
-    return ("exec", wfs_work_argv(cli, port))
+        server = shutil.which(config.DEFAULT_SERVER, path=env.get("PATH"))
+        if not server:
+            return _notice("wfs", "WireFrameShape's MCP bridge (wfs-mcp-server, installed with WireFrameShape) was not found on PATH, "
+                                  "so its tools are off. %s" % SETUP)
+    return ("exec", wfs_work_argv(server, port))
 
 
 def plugin_version():

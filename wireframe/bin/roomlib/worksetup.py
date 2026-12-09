@@ -82,19 +82,19 @@ def check(folder=None, env=None, windows=None):
         out["servers"]["wfs"]["window_port"] = port
         out["servers"]["wfs"]["window_answers"] = up
         if not up:
-            out["todo"].append("start WireFrameShape's window with --control %d (or clear the port to let the CLI find the app itself)" % port)
+            out["todo"].append("start WireFrameShape's window with --control %d (or clear the port to let the bridge find the app itself)" % port)
     if room:
         out["todo"].append("this is a meeting room: run /room-check for the room's own checks")
     out["ready"] = not [t for t in out["todo"] if not t.startswith("this is a meeting room")]
     return out
 
 
-NAMES = {"wfs_cli": ("wfs", "cli", "wireframeshape-cli"), "wfe_bridge": ("wfe", "bridge", "wf-mcp-server"),
+NAMES = {"wfs_server": ("wfs", "server", "wfs-mcp-server"), "wfe_bridge": ("wfe", "bridge", "wf-mcp-server"),
          "wfs_port": ("wfs", "port", None), "wfe_socket": ("wfe", "socket", None)}
 
 
 def apply(changes, env=None, strict_names=False):
-    """Set or clear (None) settings: keys wfs_cli, wfs_port, wfe_socket, wfe_bridge. A program must exist and
+    """Set or clear (None) settings: keys wfs_server, wfs_port, wfe_socket, wfe_bridge. A program must exist and
     run; with strict_names (an agent's call) its file name must also start with the program's own name."""
     env = os.environ if env is None else env
     cfg = userconfig.load(env)
@@ -123,13 +123,13 @@ def work_tools(folder):
         "annotations": {"readOnlyHint": True},
         "handler": lambda _a: check(folder)}
     tools["wireframe_setup"] = {
-        "description": "Save the person's WireFrame settings (outside meeting rooms): wfs_cli, the absolute path of "
-                       "wireframeshape-cli; wfs_port, the control port of WireFrameShape's window (omit to let the CLI find "
+        "description": "Save the person's WireFrame settings (outside meeting rooms): wfs_server, the absolute path of "
+                       "wfs-mcp-server (WireFrameShape's MCP bridge); wfs_port, the control port of WireFrameShape's window (omit to let the bridge find "
                        "the app); wfe_socket, WireFrameEDA's MCP socket when it is not the default; wfe_bridge, WireFrameEDA's "
                        "own wf-mcp-server to use instead of the plugin's bridge. null clears a setting. Ask the person for "
                        "each path; never guess one.",
         "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
-            "wfs_cli": {"type": "string", "maxLength": 4096}, "wfs_port": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "wfs_server": {"type": "string", "maxLength": 4096}, "wfs_port": {"type": "integer", "minimum": 1, "maximum": 65535},
             "wfe_socket": {"type": "string", "maxLength": 4096}, "wfe_bridge": {"type": "string", "maxLength": 4096},
             "clear": {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": sorted(NAMES)}}}},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},

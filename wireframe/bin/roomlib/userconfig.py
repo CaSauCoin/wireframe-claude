@@ -1,4 +1,4 @@
-"""The person's own settings for the plugin outside a meeting room: where WireFrameShape's CLI is and which
+"""The person's own settings for the plugin outside a meeting room: where WireFrameShape's MCP bridge (wfs-mcp-server) is and which
 port its window listens on, and, when the default does not fit, WireFrameEDA's socket or its own bridge.
 
 Kept in <config home>/wireframe/claude.json (XDG_CONFIG_HOME or ~/.config; %APPDATA% on Windows), written by
@@ -36,9 +36,11 @@ def validate(raw):
     extra = set(raw) - KNOWN
     _need(not extra, "unknown keys in claude.json: %s" % ", ".join(sorted(extra)))
     wfs = raw.get("wfs", {})
-    _need(isinstance(wfs, dict) and set(wfs) <= {"cli", "port"}, "wfs takes cli and port")
-    cli = wfs.get("cli")
-    _need(cli is None or (isinstance(cli, str) and os.path.isabs(cli) and "\0" not in cli), "wfs.cli must be an absolute path")
+    _need(isinstance(wfs, dict) and set(wfs) <= {"server", "cli", "port"}, "wfs takes server and port")
+    # wfs.cli (the development CLI, which no package ships) is still read so an old file loads; nothing starts it here
+    for key in ("server", "cli"):
+        v = wfs.get(key)
+        _need(v is None or (isinstance(v, str) and os.path.isabs(v) and "\0" not in v), "wfs.%s must be an absolute path" % key)
     port = wfs.get("port")
     _need(port is None or (isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535),
           "wfs.port must be a port number")
@@ -47,7 +49,7 @@ def validate(raw):
     for key in ("socket", "bridge"):
         v = wfe.get(key)
         _need(v is None or (isinstance(v, str) and os.path.isabs(v) and "\0" not in v), "wfe.%s must be an absolute path" % key)
-    return {"wfs": {"cli": cli, "port": port}, "wfe": {"socket": wfe.get("socket"), "bridge": wfe.get("bridge")}}
+    return {"wfs": {"server": wfs.get("server"), "cli": wfs.get("cli"), "port": port}, "wfe": {"socket": wfe.get("socket"), "bridge": wfe.get("bridge")}}
 
 
 def load(env=None):

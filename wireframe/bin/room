@@ -15,7 +15,8 @@ def main(argv):
     i = sub.add_parser("init", help="write room.json and .claude/settings.json into a folder")
     i.add_argument("folder")
     i.add_argument("--exchange", required=True)
-    i.add_argument("--wfs-cli", default="wireframeshape-cli")
+    i.add_argument("--wfs-server", default="wfs-mcp-server", help="WireFrameShape's MCP bridge (wfs-mcp-server): a path, or the name when it is on PATH")
+    i.add_argument("--wfs-cli", default=None, help="the development wireframeshape-cli, used only by the dry run; never started for a meeting")
     i.add_argument("--wfs-port", type=int, default=7878)
     i.add_argument("--boards", default="")
     i.add_argument("--product", default="")
@@ -33,7 +34,7 @@ def main(argv):
     try:
         if a.cmd == "init":
             boards = [b for b in a.boards.split(",") if b]
-            for p in init.init(a.folder, a.exchange, a.wfs_cli, a.wfs_port, boards, a.product, a.po_language, a.update):
+            for p in init.init(a.folder, a.exchange, a.wfs_server, a.wfs_port, boards, a.product, a.po_language, a.update, wfs_cli=a.wfs_cli):
                 print("wrote", p)
             print("next: cd %s && claude plugin install wireframe@wireframe --scope project" % os.path.abspath(a.folder))
         elif a.cmd == "refresh-policy":

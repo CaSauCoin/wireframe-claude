@@ -2,9 +2,9 @@
 """wireframe: the person's own setup of the WireFrame plugin, outside meeting rooms.
 
   wireframe check [--dir DIR] [--json]       what the plugin runs in DIR, whether the apps answer, what is to do
-  wireframe setup [--wfs-cli PATH] [--wfs-port N] [--wfe-socket PATH] [--wfe-bridge PATH] [--clear KEY]... [--find]
+  wireframe setup [--wfs-server PATH] [--wfs-port N] [--wfe-socket PATH] [--wfe-bridge PATH] [--clear KEY]... [--find]
 
-setup writes only the settings file (<config home>/wireframe/claude.json); --find fills wfs_cli from PATH.
+setup writes only the settings file (<config home>/wireframe/claude.json); --find fills wfs_server from PATH.
 Meeting rooms keep their own settings in room.json (bin/room init)."""
 import argparse
 import json
@@ -45,12 +45,12 @@ def main(argv):
     c.add_argument("--dir")
     c.add_argument("--json", action="store_true")
     s = sub.add_parser("setup")
-    s.add_argument("--wfs-cli")
+    s.add_argument("--wfs-server")
     s.add_argument("--wfs-port", type=int)
     s.add_argument("--wfe-socket")
     s.add_argument("--wfe-bridge")
     s.add_argument("--clear", action="append", default=[], choices=sorted(worksetup.NAMES))
-    s.add_argument("--find", action="store_true", help="take wireframeshape-cli from PATH")
+    s.add_argument("--find", action="store_true", help="take wfs-mcp-server from PATH")
     a = ap.parse_args(argv[1:])
     if a.cmd == "check":
         res = worksetup.check(a.dir)
@@ -60,16 +60,16 @@ def main(argv):
             show_check(res)
         return 0 if res["ready"] else 1
     changes = {}
-    for key in ("wfs_cli", "wfs_port", "wfe_socket", "wfe_bridge"):
+    for key in ("wfs_server", "wfs_port", "wfe_socket", "wfe_bridge"):
         v = getattr(a, key)
         if v is not None:
             changes[key] = os.path.abspath(v) if isinstance(v, str) else v
-    if a.find and "wfs_cli" not in changes:
-        found = shutil.which("wireframeshape-cli")
+    if a.find and "wfs_server" not in changes:
+        found = shutil.which("wfs-mcp-server")
         if not found:
-            sys.stderr.write("wireframe: wireframeshape-cli is not on PATH; give --wfs-cli\n")
+            sys.stderr.write("wireframe: wfs-mcp-server is not on PATH; give --wfs-server\n")
             return 1
-        changes["wfs_cli"] = os.path.realpath(found)
+        changes["wfs_server"] = os.path.realpath(found)
     for k in a.clear:
         changes[k] = None
     if not changes:
