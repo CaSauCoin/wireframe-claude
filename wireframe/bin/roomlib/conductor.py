@@ -608,7 +608,7 @@ class Conductor:
                 "allow_where": d.allow_where, "describe": "inferred" if d.inferred else "app"}
         if not ok:
             info["why"] = why
-        if d.app == "wfs":
+        if d.app in ("wfs", "wfe"):
             info["pins"] = policy.pin_status(d)
         if d.allow in ("none", "pending", "unknown"):
             info["po_action"] = "press Allow on %s, then ask again" % d.allow_where if d.allow != "unknown" else \
@@ -697,7 +697,7 @@ def tools(c):
         return {"description": desc, "inputSchema": schema, "annotations": {"readOnlyHint": ro, "openWorldHint": False}, "handler": fn}
 
     return {
-        "room_state": t("The room's connections (WFS's record child, each seat's lane: protocol, app version, Allow and where to press it, and for mechanics whether the pinned class table is fresh), the turns in flight and each seat's tokens and time per meeting. Reads only.",
+        "room_state": t("The room's connections (WFS's record child, each seat's lane: protocol, app version, Allow and where to press it, and whether each app still matches its pinned seat rules (and, for mechanics, the pinned class table)), the turns in flight and each seat's tokens and time per meeting. Reads only.",
                         _obj({}), c.room_state, True),
         "room_turns": t("Start seat turns of one phase. Both seats at once in the requirements round. The prompt is a file in meetings/<meeting>/prompts/. Waits up to wait_s (at most 50) and reports like room_wait.",
                         _obj({"meeting": _ID, "phase": {"type": "string", "enum": list(PHASES)},

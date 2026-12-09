@@ -10,6 +10,7 @@ DATA = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "da
 TABLE = os.path.join(DATA, "policy_classes.txt")
 HASH = os.path.join(DATA, "policy_classes.sha256")
 PINS = os.path.join(DATA, "wfs-seat.json")
+WFE_PINS = os.path.join(DATA, "wfe-seat.json")      # WireFrameEDA: its version and its seat rules' hash
 # the records commands (class meeting_records) the PM may run: never the turn, never ask in stage 1
 PM_RECORDS = ("meeting.start", "meeting.agenda", "meeting.minutes", "meeting.revise", "meeting.options")
 _cache = {}
@@ -66,8 +67,18 @@ def pins(path=PINS):
 
 
 def pin_status(describe):
-    """How a live WFS describe compares with the pins: classes (the table the guard holds against the app's hash),
-    chair_rule and seat_rules. A stale pin is a warning, never a stop (the engine is the referee)."""
+    """How a live describe compares with the pins. WFS: classes (the table the guard holds against the app's hash),
+    chair_rule and seat_rules. WireFrameEDA (data/wfe-seat.json): app_version and seat_rules.
+    A stale pin is a warning, never a stop (the engine is the referee)."""
+    if describe.app == "wfe":
+        wp = pins(WFE_PINS)
+
+        def same_wfe(live, pin):
+            if live is None or pin is None:
+                return "unknown"
+            return "same" if live == pin else "changed"
+        return {"app_version": same_wfe(describe.app_version, wp.get("app_version")),
+                "seat_rules": same_wfe(describe.seat_rules_sha256, wp.get("seat_rules_sha256"))}
     spec = describe.app_specific if isinstance(describe.app_specific, dict) else {}
     pinned = pins()
     pinned_spec = pinned.get("app_specific") if isinstance(pinned.get("app_specific"), dict) else {}

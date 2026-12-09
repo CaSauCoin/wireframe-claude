@@ -168,6 +168,18 @@ class PinTests(unittest.TestCase):
         bare = sp.Describe.parse(describe(app_specific={}, seat_rules_sha256=None))
         self.assertEqual(policy.pin_status(bare), {"classes": "unknown", "chair_rule": "unknown", "seat_rules": "unknown"})
 
+    def test_wireframeeda_is_pinned_and_a_moved_pin_only_warns(self):
+        wp = policy.pins(policy.WFE_PINS)
+        self.assertEqual((wp["app_version"], wp["seat_rules_sha256"]),
+                         ("2.1.0", "33130428c456aab13ff0c11b7b845db5b42fd1cf1c16dbc4e985b6a899211a25"))
+        live = sp.Describe.parse(describe(app="wfe", app_name="WireFrameEDA", seat="electronics", app_version="2.1.0", app_specific={},
+                                          seat_rules_sha256=wp["seat_rules_sha256"], tools={"core": list(sp.CORE_TOOLS), "app_reads": ["wfe_wfs_link_status", "pipeline_status"]}))
+        self.assertEqual(policy.pin_status(live), {"app_version": "same", "seat_rules": "same"})
+        moved = sp.Describe.parse(describe(app="wfe", app_name="WireFrameEDA", seat="electronics", app_version="2.2.0", app_specific={},
+                                           seat_rules_sha256="e" * 64, tools={"core": list(sp.CORE_TOOLS), "app_reads": ["wfe_wfs_link_status", "pipeline_status"]}))
+        self.assertEqual(policy.pin_status(moved), {"app_version": "changed", "seat_rules": "changed"})
+        self.assertEqual(policy.pin_status(live)["seat_rules"], "same")   # WFS's pins are not mixed in
+
     def test_the_guards_chair_rule_is_the_pinned_one(self):
         rows = policy.pins()["app_specific"]["chair_calls"]
 
