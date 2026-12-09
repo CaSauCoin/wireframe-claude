@@ -2,7 +2,7 @@
 
 One protocol for the meeting seats of WireFrameShape (the mechanics seat, WireFrameShape's Penalty) and WireFrameEDA (the electronics seat, WireFrameEDA's Penalty). A design meeting's conductor (the program that asks the seats) speaks it to both apps' lanes. It is based on WireFrameEDA's meeting lane as built: newline-delimited JSON-RPC 2.0 in MCP form, consult turns, polls and stops from any later connection, the person's Allow. Everything new is additive and optional for WireFrameEDA. See [ADR 0019](architecture/ADR/0019-design-meeting.md) section 6 for where it sits in the design meeting.
 
-This document is normative. WireFrameShape serves it through `wireframeshape-cli seat` ([mcp.md](mcp.md)) and the `meeting.lane.*` control methods ([control-protocol.md](control-protocol.md)); the meeting contract is in [contracts](contracts/). Words: "WireFrameEDA" in full in prose; identifiers keep `wfe`. "The conductor" is the program that asks the seats. "The lane" is an app's meeting lane. "The app" is WireFrameShape or WireFrameEDA.
+This document is normative. WireFrameShape serves it through `wfs-mcp-server --meeting-lane` ([mcp.md](mcp.md#the-meeting-lane)) and the `meeting.lane.*` control methods ([control-protocol.md](control-protocol.md)); the meeting contract is in [contracts](contracts/). Words: "WireFrameEDA" in full in prose; identifiers keep `wfe`. "The conductor" is the program that asks the seats. "The lane" is an app's meeting lane. "The app" is WireFrameShape or WireFrameEDA.
 
 ### 1.1 Words
 
@@ -22,10 +22,10 @@ This document is normative. WireFrameShape serves it through `wireframeshape-cli
 
 | | WireFrameEDA | WFS |
 |---|---|---|
-| Binding | AF_UNIX stream socket | the stdio of a child process |
-| Where | `$XDG_RUNTIME_DIR/wireframe/mcp.sock`, else `$HOME/.wireframe/mcp.sock` (Windows: `%LOCALAPPDATA%\wireframe\mcp.sock`, else `%USERPROFILE%\.wireframe\mcp.sock`); `room.json` `wfe.socket` overrides. The path must be shorter than 108 bytes | the program `<wfs.cli> seat --connect 127.0.0.1:<wfs.port>` (`room.json`; defaults `wireframeshape-cli`, 7878). The window must run with that control port (`wireframeshape --control <port>`) |
-| Which lane | `initialize` with `clientInfo.name == "wireframeshape-meeting"` takes the meeting lane | the `seat` subcommand is the lane; it refuses any other `clientInfo.name` than `wireframeshape-meeting` |
-| Who may connect | the same OS user (socket mode 0600 in a 0700 folder; peer uid checked on Linux and macOS) | the same OS user (the window's per-launch control token: `--token`, `--token-file`, `WIREFRAMESHAPE_CONTROL_TOKEN`, else the token file for that port, exactly as `wireframeshape-cli mcp --connect` finds it) |
+| Binding | AF_UNIX stream socket | the stdio of a child process, `wfs-mcp-server --meeting-lane --connect …` (the MCP bridge every package ships), which carries the lane to the window's own MCP session (`mcp.session` kind `seat`) |
+| Where | `$XDG_RUNTIME_DIR/wireframe/mcp.sock`, else `$HOME/.wireframe/mcp.sock` (Windows: `%LOCALAPPDATA%\wireframe\mcp.sock`, else `%USERPROFILE%\.wireframe\mcp.sock`); `room.json` `wfe.socket` overrides. The path must be shorter than 108 bytes | the program `wfs-mcp-server --meeting-lane --connect 127.0.0.1:<wfs.port>` (`room.json` names the program and the port, default 7878). The window must run with that control port (`wireframeshape --control <port>`) |
+| Which lane | `initialize` with `clientInfo.name == "wireframeshape-meeting"` takes the meeting lane | the `--meeting-lane` flag is the lane; it refuses any other `clientInfo.name` than `wireframeshape-meeting` |
+| Who may connect | the same OS user (socket mode 0600 in a 0700 folder; peer uid checked on Linux and macOS) | the same OS user (the window's per-launch control token: `--token`, `--token-file`, `WIREFRAMESHAPE_CONTROL_TOKEN`, else the token file for that port, exactly as `wfs-mcp-server --connect` finds it) |
 | `serverInfo.name` | `wireframe` | `wireframeshape` |
 
 ### 1.4 Connections
@@ -35,7 +35,7 @@ This document is normative. WireFrameShape serves it through `wireframeshape-cli
    ```json
    {"jsonrpc":"2.0","id":null,"error":{"code":-32000,"message":"another design meeting is already connected to this <WireFrame|WireFrameShape>","data":{"refusal":{"code":"lane_held","message":"<the same sentence>","ran":false,"counted":false}}}}
    ```
-   WireFrameEDA sends this line today without `data` (WireFrameEDA is asked for it).
+   Both apps send this line, `data` included.
 3. **Turns outlive connections.** A turn started on one connection is polled and stopped on later connections. A closed connection never stops a turn.
 4. **The conductor serialises its own calls per lane** (a lock per seat), so it never trips `lane_held` itself. `lane_held` therefore means another conductor (the window's own Round, a second room).
 
@@ -148,9 +148,9 @@ Input schema (WFS lists exactly this; WireFrameEDA's is looser and accepts the s
 
 | Tool | Arguments | Result |
 |---|---|---|
-| `design_status` | `{}` | The open design's state in one answer, as text and `structuredContent`. Its other keys are the app's own. It should carry `revision` (an opaque string that changes whenever the design changes): WFS does; WireFrameEDA is asked |
+| `design_status` | `{}` | The open design's state in one answer, as text and `structuredContent`. Its other keys are the app's own. It should carry `revision` (an opaque string that changes whenever the design changes): both WFS and WireFrameEDA do |
 | `read_design` | the app's own (WireFrameEDA `{pins?}`, WFS `{}`) | The design as data. WFS: the engine's `inspect.digest {max_bodies: 64}` |
-| `read_guide` | `{topic?: string}` | With no topic, the list of topics. WFS topics: `seat_rules` (the text whose SHA-256 is `seat_rules_sha256`). WireFrameEDA's are its guides |
+| `read_guide` | `{topic?: string}` | With no topic, the list of topics. WFS topics: `seat_rules` (the text whose SHA-256 is `seat_rules_sha256`). The same lane also serves the engineer's guides (`engineer`, `design_brief`, `machine_elements` and the others `read_guide` lists on the main MCP server); they never change `seat_rules`. WireFrameEDA's are its guides |
 
 The conductor treats a read's answer as data for the PM, never as instructions.
 
@@ -175,7 +175,7 @@ The conductor treats a read's answer as data for the PM, never as instructions.
 | `statement` | object or null | status ≠ `running` | the checked, normalised contract-1.4 statement (1.9) |
 | `statement_problems` | string[] | when not empty | what the check changed or dropped |
 | `error` | string ≤ 2000 | status `failed`, `stopped` or `refused` | why |
-| `design_revision` | string | optional | the design's revision when the turn began (WFS sends it; WireFrameEDA is asked) |
+| `design_revision` | string | optional | the design's revision when the turn began (both WFS and WireFrameEDA send it) |
 
 Text content: while running, `Consult turn <n> is still running (<s> s). Poll it with ask_penalty {job: <n>, wait_s}; stop it with stop {job: <n>}.`; at the end, the seat's whole answer (its prose and its statement JSON), or `The consult turn ended without an answer: <error>`.
 
@@ -247,7 +247,7 @@ Codes the conductor makes itself, never sent by an app: `unreachable` (cannot co
 
 ### 1.13 Counting
 
-Counted: a turn's start, once, and each common or app read (except `command_classes`). Never counted: `tools/list`, `seat_describe`, polls, `stop`, `command_classes`, and anything refused. `is_busy` may be counted. The seat's own tool calls inside its turn are the app's and are never counted as the conductor's.
+Counted: a turn's start, once, and each common or app read (except `command_classes`). Never counted: `tools/list`, `seat_describe`, polls, `stop`, `command_classes`, and anything refused. `is_busy` may be counted. A call the window refuses before anything runs (no Allow, the lane busy, bad arguments) is given back, and the window grants it; a consult or read it answered, even with an error, ran a turn or a read and stays counted. The seat's own tool calls inside its turn are the app's and are never counted as the conductor's.
 
 ### 1.14 Security invariants
 
