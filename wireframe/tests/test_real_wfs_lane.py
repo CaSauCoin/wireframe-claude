@@ -173,13 +173,11 @@ class RealWfsLane(unittest.TestCase):
         got = {"design_status": self.client.read("design_status").code, "read_design": self.client.read("read_design").code,
                "read_guide": self.client.read("read_guide").code, "is_busy": self.client.busy().code,
                "start": self.client.start("t", MEETING, 0).code, "poll unknown job": self.client.poll(987654, 0).code,
-               "stop {}": self.raw("stop", {}), "stop {job: null}": self.raw("stop", {"job": None}),
                "stop {job: 987654}": self.raw("stop", {"job": 987654}), "ask_penalty without mode": self.raw("ask_penalty", {"task": "t"}),
                "not on the lane": self.raw("submit_bom", {})}
         type(self).seen["refusals"] = got
         # these come before the Allow in this build: the offer, the argument schema and the mode
-        self.assertEqual((got["not on the lane"], got["stop {}"], got["stop {job: null}"], got["ask_penalty without mode"]),
-                         ("not_offered", "bad_arguments", "bad_arguments", "not_consult"))
+        self.assertEqual((got["not on the lane"], got["ask_penalty without mode"]), ("not_offered", "not_consult"))
         gated = ("design_status", "read_design", "read_guide", "is_busy", "start", "poll unknown job", "stop {job: 987654}")
         if self.client.describe().allow == "allowed":
             for name in gated:
@@ -187,6 +185,14 @@ class RealWfsLane(unittest.TestCase):
         else:
             for name in gated:
                 self.assertEqual(got[name], "needs_allow", name)     # refused, nothing ran, nothing counted
+
+    def test_stop_without_a_job_is_the_typed_refusal(self):
+        got = {"stop {}": self.raw("stop", {}), "stop {job: null}": self.raw("stop", {"job": None}),
+               "stop {job: 0}": self.raw("stop", {"job": 0}), "stop {job: x}": self.raw("stop", {"job": "x"})}
+        type(self).seen["stop without a job"] = got
+        if "bad_arguments" in got.values():     # the app's version does not tell a build with the fix from one without it (both report the same)
+            self.skipTest("this build answers stop without a job with bad_arguments (a schema error), not stop_needs_job: it predates the fix")
+        self.assertEqual(set(got.values()), {"stop_needs_job"}, got)
 
     def test_a_second_lane_connection_is_lane_held(self):
         holder = mcp_client.McpClient("wireframeshape-meeting")

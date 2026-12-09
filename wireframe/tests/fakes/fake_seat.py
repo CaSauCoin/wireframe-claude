@@ -154,7 +154,7 @@ class Seat:
 
     def stop(self, args):
         job = args.get("job")
-        if not isinstance(job, int):
+        if not isinstance(job, int) or isinstance(job, bool) or job < 1:     # none, null, 0 or text: the typed refusal, never a schema error
             return self.refuse("stop_needs_job")
 
         def change(d):
