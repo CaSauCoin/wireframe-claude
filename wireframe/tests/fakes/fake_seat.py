@@ -7,7 +7,11 @@
 
 Jobs, the Allow and the request log live in DIR (a stdio lane is a new process for each call). The Allow is
 `allowed` once the file DIR/allow exists (script `pending`), or `declined` (script `declined`).
-Script knobs: polls=N (running for N polls), changed, quota, hang (runs until stop), pending, declined, one_client
+Like the real lanes it sends typed refusals in structuredContent.refusal (the codes of seat protocol 1.11 that a
+call can meet: needs_allow, declined, not_offered, not_consult, stop_needs_job, no_such_job, seat_busy, meeting_not_open, seat_unavailable),
+seat_describe before the Allow, design_status with a revision, design_revision on every turn and statement_problems when scripted, and, on a socket,
+a second connection's lane_held in the JSON-RPC error's data.refusal.
+Script knobs: no_meeting (a start is refused meeting_not_open), unavailable (a start is refused seat_unavailable), problems (statement_problems of a done turn), polls=N (running for N polls), changed, quota, hang (runs until stop), pending, declined, one_client
 (socket: a second connection gets an id-less refusal), no_describe (an old WireFrameEDA lane), legacy_text (sentences, no
 typed refusals), busy (a start is refused seat_busy), table (the class table it serves), table_sha (a hash to state instead of the table's), delay (seconds each call takes), tick (seconds a poll of a running turn waits, 0.1), version (serverInfo.version), describe (keys overriding the describe).
 DIR/requests.jsonl logs every tools/call; a socket FakeSeat counts .max_open, the most connections open at once."""
@@ -29,6 +33,10 @@ SENTENCES = {
     "not_offered": "%s is not a tool this connection offers",
     "seat_busy": "A consult turn (job 9) is still running; poll it with ask_penalty {job: 9} or stop it.",
     "no_such_job": "there is no consult turn with that job id",
+    "not_consult": "this connection asks consult turns only: give mode \"consult\"",
+    "stop_needs_job": "stop names the consult turn to stop: give the job",
+    "meeting_not_open": "no design meeting is open in this design: open one with meeting.start before asking the seat",
+    "seat_unavailable": "the seat cannot take a consult turn now",
 }
 TABLE = "meeting.agenda meeting_records\nquery read\nsketch.create change\n"
 SCHEMAS = {"ask_penalty": {"task": {}, "mode": {}, "meeting": {}, "wait_s": {}, "job": {}}, "stop": {"job": {}}}
@@ -113,7 +121,7 @@ class Seat:
         wfs = self.app == "wfs"
         d = {"protocol": "1.0", "app": self.app, "app_name": "WireFrameShape" if wfs else "WireFrameEDA", "app_version": self.script.get("version", "0.42.0"),
              "seat": "mechanics" if wfs else "electronics", "mode": "app", "allow": self.allow(),
-             "allow_where": "the meeting card in the app's Penalty panel", "contracts": {"statement": ["1.4"], "meeting_reads": ["1.4"]},
+             "allow_where": "the meeting card in WireFrameShape's Penalty panel" if wfs else "the meeting card in WireFrame's AI panel", "contracts": {"statement": ["1.4"], "meeting_reads": ["1.4"]},
              "tools": {"core": list(CORE), "app_reads": ["command_classes"] if wfs else ["wfe_wfs_link_status", "pipeline_status"]},
              "seat_rules_sha256": "a" * 64, "limits": {"turn_s": 900, "wait_s_max": 120, "kept_turns": 16},
              "app_specific": {"command_classes_sha256": hashlib.sha256(self.table().encode()).hexdigest(), "command_count": 3, "chair_calls": [], "lane_scopes": ["read_project", "inspect_geometry"]} if wfs else {}}
@@ -124,13 +132,11 @@ class Seat:
         wfs = self.app == "wfs"
         if tool not in self.tool_names():
             return self.refuse("not_offered", tool)
-        before = tool in ("seat_describe", "command_classes") and wfs
+        before = tool == "seat_describe" or (tool == "command_classes" and wfs)    # both lanes answer seat_describe before the Allow
         state = self.allow()
         if not before and state != "allowed":
             return self.refuse("declined" if state == "declined" else "needs_allow")
         if tool == "seat_describe":
-            if state != "allowed" and not wfs:
-                return self.refuse("needs_allow")
             return self.ok("%s seat protocol 1.0." % self.app, self.describe())
         if tool == "command_classes":
             t = self.table()
@@ -138,7 +144,9 @@ class Seat:
             return self.ok("%d commands, sha256 %s" % (t.count("\n"), sha), {"sha256": sha, "count": t.count("\n"), "table": t})
         if tool == "is_busy":
             return self.ok("working" if self.script.get("hang") else "idle", {"busy": False, "job": None, "consult": False})
-        if tool in ("design_status", "read_design", "read_guide", "wfe_wfs_link_status", "pipeline_status"):
+        if tool == "design_status":
+            return self.ok("design_status", {"document_id": "doc-1", "revision": "7", "saved": True, "open_designs": 1} if wfs else {"revision": "7", "tool": tool})
+        if tool in ("read_design", "read_guide", "wfe_wfs_link_status", "pipeline_status"):
             return self.ok("%s" % tool, {"revision": "7", "tool": tool})
         if tool == "stop":
             return self.stop(args)
@@ -147,7 +155,7 @@ class Seat:
     def stop(self, args):
         job = args.get("job")
         if not isinstance(job, int):
-            return self.refuse("not_offered", "stop without a job")
+            return self.refuse("stop_needs_job")
 
         def change(d):
             j = d["jobs"].get(str(job))
@@ -164,7 +172,11 @@ class Seat:
                 return self.refuse("no_such_job")
             return self.result(args["job"], args.get("wait_s") or 0)
         if args.get("mode") != "consult":
-            return self.refuse("not_offered", "ask_penalty without consult")
+            return self.refuse("not_consult")
+        if self.script.get("no_meeting") and self.app == "wfs":
+            return self.refuse("meeting_not_open")
+        if self.script.get("unavailable"):
+            return self.refuse("seat_unavailable")
         if self.script.get("busy"):
             return self.refuse("seat_busy")
         made = []
@@ -185,8 +197,7 @@ class Seat:
         meeting = j["meeting"] if isinstance(j["meeting"], dict) else {}
         sc = {"job": job, "status": "running", "mode": "consult", "meeting": meeting, "seconds": 0.1, "changed": "nothing",
               "usage": {"models": ["fake-model"], "tool_calls": [], "quota": {"exhausted": False}}}
-        if self.app == "wfs":
-            sc["design_revision"] = "rev-1"
+        sc["design_revision"] = "rev-1" if self.app == "wfs" else "7"
         if j["stopped"]:
             sc.update(status="stopped", statement=None, error="stopped on request")
             return self.ok("The consult turn ended without an answer: stopped on request", sc)
@@ -202,6 +213,8 @@ class Seat:
                        "tool_calls": [{"tool": "measure", "id": "c1", "failed": False}], "quota": {"exhausted": bool(s.get("quota"))}}
         if s.get("changed"):
             sc["changed"] = "a body was added"
+        if s.get("problems"):
+            sc["statement_problems"] = list(s["problems"])
         return self.ok("ITEM A1 ... Changed: nothing.", sc)
 
 

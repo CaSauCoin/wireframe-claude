@@ -157,6 +157,30 @@ class TurnTests(LaneCase):
                     holder.close()
             self.assertEqual(cx.exception.code, "lane_held")
 
+    def test_the_fakes_carry_what_the_real_lanes_send(self):
+        """Both fakes: seat_describe before the Allow, typed refusals in structuredContent.refusal, design_revision and statement_problems."""
+        for app, binding in (("wfs", "process"), ("wfe", "socket")):
+            script = {"pending": True, "no_meeting": True} if app == "wfs" else {"pending": True}
+            d, client = self.process_seat("wfs", script, name="t" + app) if binding == "process" else self.socket_seat("wfe", script, name="t" + app)
+            self.assertEqual((client.describe().app, client.describe().allow), (app, "pending"), app)    # answered before the Allow
+            self.assertEqual(client.read("design_status").code, "needs_allow", app)
+            self.assertFalse(client.read("design_status").refusal is None)
+            open(os.path.join(d if binding == "process" else os.path.join(self.tmp, "fake-t" + app), "allow"), "w").close()
+            self.assertEqual(client.read("design_status").structured["revision"], "7")
+            if app == "wfs":
+                self.assertEqual(client.start("t", MEETING).code, "meeting_not_open")
+            self.assertEqual(client.stop(None).code, "stop_needs_job", app)
+            self.assertEqual(client.poll(99, 0).code, "no_such_job", app)
+            self.assertEqual(client.read("submit_bom").code, "not_offered", app)
+        for app, binding in (("wfs", "process"), ("wfe", "socket")):
+            script = {"problems": ["item B2 has no source"]}
+            d, client = self.process_seat("wfs", script, name="u" + app) if binding == "process" else self.socket_seat("wfe", script, name="u" + app)
+            r = self.finish(client, client.start("t", MEETING))
+            self.assertEqual(r.structured["design_revision"], "rev-1" if app == "wfs" else "7", app)
+            self.assertEqual(r.structured["statement_problems"], ["item B2 has no source"], app)
+            t = seat_client.reply_to_turn("mechanics" if app == "wfs" else "electronics", r)
+            self.assertIn("item B2 has no source", t["note"])
+
     def test_a_lane_that_is_not_there_is_unreachable(self):
         client = SeatClient("electronics", SocketLane(os.path.join(self.tmp, "none.sock")))
         self.assertEqual(client.busy().code, "unreachable")

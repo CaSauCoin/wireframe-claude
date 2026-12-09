@@ -104,7 +104,7 @@ class ConductorTests(ConductorBase):
         clients = {c["client"]["name"]: c["argv"] for c in self.fake_lines("clients.jsonl")}
         self.assertEqual(set(clients), {"seat-lane", "wireframe-room-recorder"})
         scope = lambda argv: argv[argv.index("--scope") + 1]
-        self.assertEqual(clients["seat-lane"], [common.FAKE_WFS, "seat", "--connect", "127.0.0.1:7878"])
+        self.assertEqual(clients["seat-lane"], [common.FAKE_WFS, "--meeting-lane", "--connect", "127.0.0.1:7878"])
         self.assertEqual(scope(clients["wireframe-room-recorder"]), "read_project,meeting_records")
         calls = self.fake_lines("calls.jsonl")
         for c in calls:
@@ -322,12 +322,22 @@ class ConductorTests(ConductorBase):
         self.assertEqual((mech["allow"], elec["allow"]), ("pending", "pending"))
         self.assertIn("the WFS card", mech["po_action"])
         self.assertIn("meeting card in WireFrame's AI panel", elec["po_action"])
-        self.assertEqual(elec["describe"], "inferred")
-        self.assertEqual(mech["describe"], "app")
+        self.assertEqual((elec["describe"], mech["describe"]), ("app", "app"))
         for seat in ("mechanics", "electronics"):
             with self.assertRaises(mcp_server.ToolError) as cx:
                 self.c.room_read({"seat": seat, "tool": "design_status"})
             self.assertIn("Allow", str(cx.exception))
+
+    def test_room_state_pins_wireframeeda_and_a_moved_pin_only_warns(self):
+        self.start({"describe": {"app_version": "2.1.0", "seat_rules_sha256": "33130428c456aab13ff0c11b7b845db5b42fd1cf1c16dbc4e985b6a899211a25"}})
+        elec = self.c.room_state({})["seats"]["electronics"]
+        self.assertEqual(elec["pins"], {"app_version": "same", "seat_rules": "same"})
+        self.assertTrue(elec["reachable"] and elec["compatible"])
+        self.c.close()
+        self.start({"describe": {"app_version": "2.2.0", "seat_rules_sha256": "e" * 64}})
+        elec = self.c.room_state({})["seats"]["electronics"]
+        self.assertEqual(elec["pins"], {"app_version": "changed", "seat_rules": "changed"})
+        self.assertTrue(elec["reachable"] and elec["compatible"], "a moved pin never stops the seat")
 
     def test_room_state_reports_a_stale_class_table(self):
         self.start(wfs={"describe": {"app_specific": {"command_classes_sha256": "c" * 64, "chair_calls": []}}})
@@ -532,7 +542,7 @@ class ServerOverPipesTests(common.TempCase):
     def test_meeting_chair_in_room_json_is_refused_and_the_server_says_why(self):
         self.make_room()
         raw = json.load(open(os.path.join(self.room, "room.json")))
-        raw["wfs"]["cli"] = "wireframeshape-cli --meeting-chair wfs"
+        raw["wfs"]["server"] = "wfs-mcp-server --meeting-chair wfs"
         json.dump(raw, open(os.path.join(self.room, "room.json"), "w"))
         c = mcp_client.McpClient("test-pm")
         c.start_process([sys.executable, CONDUCTOR], env=dict(os.environ, WIREFRAME_ROOM_DIR=self.room))
