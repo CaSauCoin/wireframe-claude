@@ -7,7 +7,7 @@ It starts three MCP servers. The folder Claude works in decides what they are:
 | Server | In a work folder (no `room.json`) | In a meeting room (a folder with `room.json`) |
 |---|---|---|
 | `wfe` | WireFrameEDA: the person's open project, at the grant the app gives this client | the same bridge; the guard lets the PM call only WireFrameEDA's reads |
-| `wfs` | WireFrameShape: `wireframeshape-cli mcp`, at the person's own grant | WireFrameShape at the PM's scope (`read_project,inspect_geometry,meeting_records`) |
+| `wfs` | WireFrameShape: `wfs-mcp-server`, at the person's own grant | WireFrameShape at the PM's scope (`read_project,inspect_geometry,meeting_records`) |
 | `room` | `room_state`, `wireframe_check`, `wireframe_setup` | the meeting's conductor |
 
 Tools show up as `mcp__plugin_wireframe_<server>__<tool>`. The `wireframe` skill covers work with the two apps and between them; the `room-pm` skill covers meetings.
@@ -23,13 +23,13 @@ If you set up WireFrameShape's or WireFrameEDA's own MCP servers by hand before 
 
 ## Working with the apps
 
-1. **WireFrameShape.** The plugin runs `wireframeshape-cli mcp`, found on `PATH`, or set once:
+1. **WireFrameShape.** The plugin runs `wfs-mcp-server`, WireFrameShape's MCP bridge (its installer puts it beside the app: on `PATH` on Linux, inside the app folder on macOS and Windows; WireFrameShape ships no command-line tool). It is found on `PATH`, or set once:
 
    ```bash
-   <plugin folder>/bin/wireframe setup --wfs-cli <stable>/wireframeshape-cli [--wfs-port 7878]
+   <plugin folder>/bin/wireframe setup --wfs-server <path of wfs-mcp-server> [--wfs-port 7878]
    ```
 
-   or `/wireframe-setup` in Claude. Give a port only when you start the window with `--control <port>`; without it the CLI finds the app itself. Settings live in `~/.config/wireframe/claude.json` (`$XDG_CONFIG_HOME`); the environment overrides them (`WIREFRAME_WFS_CLI`, `WIREFRAME_WFS_PORT`, `WIREFRAME_WFE_SOCKET`, `WIREFRAME_WFE_BRIDGE`).
+   or `/wireframe-setup` in Claude. Give a port only when you start the window with `--control <port>`; without it the bridge finds the app itself. Settings live in `~/.config/wireframe/claude.json` (`$XDG_CONFIG_HOME`); the environment overrides them (`WIREFRAME_WFS_SERVER`, `WIREFRAME_WFS_PORT`, `WIREFRAME_WFE_SOCKET`, `WIREFRAME_WFE_BRIDGE`).
 2. **WireFrameEDA.** Nothing to set: the plugin's bridge connects to the app's socket (`$XDG_RUNTIME_DIR/wireframe/mcp.sock`, else `~/.wireframe/mcp.sock`) and forwards every line unchanged. When WireFrameEDA is not running, the bridge answers Claude with no tools and says why, then keeps looking. When the app comes up, its tools appear in Claude without a restart; when it quits, a call still waiting is answered with an error and the tools go away until it is back. `--wfe-bridge <path>/wf-mcp-server` uses WireFrameEDA's own bridge instead (it does not wait for the app).
 3. **Check.** `/wireframe-check` in Claude, or `<plugin folder>/bin/wireframe check`, prints what each server runs, whether each app answers and what is still to do.
 
@@ -48,7 +48,7 @@ Dispatch and action items (stage 3) are not built.
 
 ### What you need
 
-- A WireFrameShape build that carries the seat lane (`wireframeshape-cli seat`; seat protocol 1.0). Copy its binaries `wireframeshape` and `wireframeshape-cli` to a stable folder first.
+- A WireFrameShape build that carries the seat lane (`wfs-mcp-server --meeting-lane`; seat protocol 1.0). Its installer puts `wfs-mcp-server` beside the app; note the bridge's full path if it is not on `PATH`.
 - A WireFrameEDA build of `feat/meeting-room`. Its meeting lane already speaks the protocol; until it adds `seat_describe`, `/room-check` shows `describe: inferred` for it, and its Allow shows as `unknown` until a call has been tried.
 - `agy` signed in (the Penalties' engine in development).
 - Claude desktop with the Code tab, or the `claude` CLI. Python 3.10 or later.
@@ -58,7 +58,7 @@ Dispatch and action items (stage 3) are not built.
 
 ```bash
 <plugin folder>/bin/room init ~/Documents/WireframeRoom/sk1 \
-    --exchange <exchange folder> --wfs-cli <stable>/wireframeshape-cli --wfs-port 7878 \
+    --exchange <exchange folder> --wfs-server <path of wfs-mcp-server> --wfs-port 7878 \
     --boards sk1-main,sk1-io --product "SK-1 sensor box"
 ```
 
@@ -74,11 +74,11 @@ and open the project in WireFrameEDA. Open the room folder in Claude desktop (Co
 
 ### The seats' lanes and the Allow
 
-- **Mechanics (WFS).** The conductor starts `<wfs.cli> seat --connect 127.0.0.1:<wfs.port>` for each call and speaks the protocol on its stdio; the window must run with that control port. `seat_describe` is answered before the Allow.
+- **Mechanics (WFS).** The conductor starts `<wfs.server> --meeting-lane --connect 127.0.0.1:<wfs.port>` for each call and speaks the protocol on its stdio; the window must run with that control port. `seat_describe` is answered before the Allow.
 - **Electronics (WireFrameEDA).** The conductor connects to WireFrameEDA's socket (`$XDG_RUNTIME_DIR/wireframe/mcp.sock`, or `wfe.socket` in `room.json`).
 - **One connection at a time.** Each call opens its own connection and closes it; a lane holds one meeting client, so do not use Round on WFS's meeting card, or a second conductor, while a room meeting runs (`lane_held`).
 - **The Allow is your click, in each app.** WFS: the card in its Penalty panel (View, Penalty). WireFrameEDA: the meeting card in its AI panel. Nothing in the room can press it. A refused turn is recorded `absent`, the PM tells you where to press, and the conductor keeps one connection open for up to 300 s so the card stays on screen. `/room-check` and `room_state` show each seat's `allow` and `allow_where`.
-- **Pins.** `data/policy_classes.txt` (the guard's class table), `data/wfs-seat.json` (WFS's version, its seat rules' hash and its chair-call rule) and `data/contracts/1.4/` (the statement and meeting schemas) are pinned copies, each with a hash. `/room-check` compares the running WFS with them and warns when they differ (the engine, not the guard, stays the referee). To refresh them, with WFS running and the meeting allowed: `bin/room refresh-policy --from-app --room <room folder>`. It prints the rows added, removed and re-classed and whether the chair rule moved, and writes nothing when the table's hash does not match what the app states.
+- **Pins.** `data/policy_classes.txt` (the guard's class table), `data/wfs-seat.json` (WFS's version, its seat rules' hash and its chair-call rule), `data/wfe-seat.json` (WireFrameEDA's version and its seat rules' hash) and `data/contracts/1.4/` (the statement and meeting schemas) are pinned copies, each with a hash. `/room-check` compares the running WFS with them and warns when they differ (the engine, not the guard, stays the referee). To refresh them, with WFS running and the meeting allowed: `bin/room refresh-policy --from-app --room <room folder>`. It prints the rows added, removed and re-classed and whether the chair rule moved, and writes nothing when the table's hash does not match what the app states.
 
 ### Running a meeting
 
@@ -111,9 +111,10 @@ python3 -m unittest discover wireframe/tests        # unit tests and the dry run
 claude plugin validate --strict wireframe
 ```
 
-- The unit tests need no app and no model, and write only under temporary folders. They use two fakes: `tests/fakes/fake_wfs_mcp.py` (a stand-in for `wireframeshape-cli`: its `mcp` server and its `seat` lane) and `tests/fakes/fake_seat.py` (a stand-in for a seat lane, on a socket for WireFrameEDA or on stdio for WFS). `tests/test_work_mode.py` holds the work-folder servers, the settings and the guard on `wfe`, and runs the bridge against a stand-in WireFrameEDA socket that comes up late, quits mid-call and comes back.
+- The unit tests need no app and no model, and write only under temporary folders. They use two fakes: `tests/fakes/fake_wfs_mcp.py` (a stand-in for `wfs-mcp-server`: the PM's and the recorder's server, and, with `--meeting-lane`, WFS's seat lane; like the real bridge it exits with code 2 on a leading `mcp` or `seat`, except `mcp --headless`, which stands in for the development CLI's dry-run server) and `tests/fakes/fake_seat.py` (a stand-in for a seat lane, on a socket for WireFrameEDA or on stdio for WFS). `tests/test_work_mode.py` holds the work-folder servers, the settings and the guard on `wfe`, and runs the bridge against a stand-in WireFrameEDA socket that comes up late, quits mid-call and comes back.
 - No test reads an app's source: the guard's class table, the WFS pins and the statement schema are pinned in `data/`, and `tests/test_standalone.py` holds the tests to that. When WFS's table or chair rule moves, `/room-check` warns: run `bin/room refresh-policy --from-app` with WFS running and the meeting allowed.
-- **The dry run** (`WFS_REPO=<WireFrameShape checkout> WFS_CLI=<wireframeshape-cli> python3 tests/dryrun.py`, also run by the unit tests when both are set). No model, no window. The real WFS engine runs headless in a scratch folder under an isolated HOME; seats are labelled stand-ins built from small invented fixtures of the SK-1 sensor box (`tests/fixtures/dryrun/`); a scripted PM plays the skill's calls, each through the real hook; the test plays the chair with a second session (the chair flag exists only in `tests/dryrun.py`). It then checks the records against the contract schemas with `wfs_lab contracts`, reads the meeting back with a fresh session and checks the minutes' approval hash. It cannot show a real Penalty's answer or the Allow card.
+- **The dry run** (`WFS_REPO=<WireFrameShape checkout> WFS_CLI=<development wireframeshape-cli> python3 tests/dryrun.py`, also run by the unit tests when both are set). No model, no window. The real WFS engine runs headless in a scratch folder under an isolated HOME; seats are labelled stand-ins built from small invented fixtures of the SK-1 sensor box (`tests/fixtures/dryrun/`); a scripted PM plays the skill's calls, each through the real hook; the test plays the chair with a second session (the chair flag exists only in `tests/dryrun.py`). It then checks the records against the contract schemas with `wfs_lab contracts`, reads the meeting back with a fresh session and checks the minutes' approval hash. It cannot show a real Penalty's answer or the Allow card.
+- **The real WFS lane** (`python3 tests/real_wfs_lane.py`, skipped when the programs are absent; set `WFS_BIN` to the folder holding `wireframeshape` and `wfs-mcp-server`): starts the window under `xvfb-run` with `--control`, an isolated profile and no sign-in, and runs `seat_client` against `wfs-mcp-server --meeting-lane`: `describe()`, the reads, `is_busy`, the typed refusals and `lane_held`. No model, no key, nothing paid.
 - **A live check of the lanes** (by hand, never in the unit tests): start `wireframeshape --control <port>` on a private display with an isolated HOME and `WIREFRAMESHAPE_NO_SIGN_IN=1`, open View, Penalty, make any call on the seat lane and press Allow on the card; then `bin/room refresh-policy --from-app` and a `SeatClient` read show the lane end to end.
 - **Evals** (`evals/`, five cases with mocked servers; only the PM's model runs, so each run costs Claude usage): `claude plugin eval wireframe --allow-tools "mcp__plugin_wireframe_*" --runs 3`. The pass mark is all five cases at 3 of 3.
 
@@ -122,6 +123,11 @@ claude plugin validate --strict wireframe
 `.claude-plugin/plugin.json`, `.mcp.json` (servers `wfe`, `wfs` and `room`, all started by `bin/room-server`, which asks `roomlib/servers.py` what each is in this folder), `hooks/` (`hooks.json`, `room_hook`; they act only in a folder with `room.json`), `commands/` (`wireframe-*` for work, `room*` for meetings), `skills/wireframe/`, `skills/room-pm/` (`SKILL.md`, `reference.md`, `prompts/`), `bin/` (`wireframe` for the person's setup, `room` for rooms, `room-server`, `room-conductor`, `roomlib/`: `wfe_bridge.py` is the bridge, `userconfig.py` and `worksetup.py` the settings), `data/` (the pinned class table, WFS pins, contract schemas and the protocol text's hash), `docs/seat-protocol-1.0.md` (the pinned protocol), `templates/`, `tests/`, `evals/`.
 
 The room folder keeps its working state under `meetings/<meeting_id>/` (prompts, `raw/<n>.json`, `conductor.jsonl`, `running.json`, `summary.md`) and, at its root, `ledger.jsonl` and `po-log.jsonl`. It is not in git: it can hold confidential datasheet numbers. The plugin writes nothing under the exchange folder's `meeting/`; every record goes through WFS's `meeting.*` commands.
+
+## Changes
+
+- **0.3.1.** WireFrameShape's seat and servers start `wfs-mcp-server` (the bridge every package ships), not `wireframeshape-cli`, which no package carries: `wfs.server` in `room.json` (default `wfs-mcp-server`), `wfs.server` and `WIREFRAME_WFS_SERVER` in the person's settings, `--wfs-server` in `room init` and `wireframe setup`. `wfs.cli` stays for the dry run only. WireFrameEDA is pinned like WireFrameShape (`data/wfe-seat.json`: version 2.1.0 and its seat rules' hash; a moved pin only warns). The fakes carry what the real lanes send, and `tests/test_real_wfs_lane.py` checks the plugin against a real WireFrameShape window.
+- The pinned seat protocol text (`docs/seat-protocol-1.0.md`) still has the 0.3.0 wording for the program that serves the lane; it is re-pinned when WireFrameShape's own text settles.
 
 ## Licence
 

@@ -1,6 +1,6 @@
 {
   "name": "wireframe",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "WireFrameEDA and WireFrameShape in Claude, in one plugin: work on either app through its own MCP server, or open a design meeting room where Claude is the project manager, both apps' Penalties are the seats, every seat turn is recorded by code from the app's own reply, and the owner decides.",
   "author": {
     "name": "CaSauCoin"
