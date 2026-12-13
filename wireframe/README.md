@@ -23,7 +23,7 @@ If you set up WireFrameShape's or WireFrameEDA's own MCP servers by hand before 
 
 ## Working with the apps
 
-1. **WireFrameShape.** The plugin runs `wfs-mcp-server`, WireFrameShape's MCP bridge (its installer puts it beside the app: on `PATH` on Linux, inside the app folder on macOS and Windows; WireFrameShape ships no command-line tool). It is found on `PATH`, or set once:
+1. **WireFrameShape.** The plugin runs `wfs-mcp-server`, WireFrameShape's MCP bridge (its installer puts it beside the app: on `PATH` on Linux, inside the app folder on macOS and Windows; WireFrameShape ships no command-line tool). It is found on `PATH`; on a Mac it is also found inside `WireFrameShape.app` when the app is in `/Applications` or `~/Applications`, so there is nothing to set up there. If WireFrameShape is somewhere else, set it once:
 
    ```bash
    <plugin folder>/bin/wireframe setup --wfs-server <path of wfs-mcp-server> [--wfs-port 7878]
@@ -48,7 +48,7 @@ Dispatch and action items (stage 3) are not built.
 
 ### What you need
 
-- A WireFrameShape build that carries the seat lane (`wfs-mcp-server --meeting-lane`; seat protocol 1.0). Its installer puts `wfs-mcp-server` beside the app; note the bridge's full path if it is not on `PATH`.
+- A WireFrameShape build that carries the seat lane (`wfs-mcp-server --meeting-lane`; seat protocol 1.0). Its installer puts `wfs-mcp-server` beside the app; note the bridge's full path if it is on neither `PATH` nor (on a Mac) in `WireFrameShape.app` in Applications. A room whose `wfs.server` is the bare name `wfs-mcp-server` looks it up the same way each time it starts a server; `room.json` is not changed.
 - A WireFrameEDA build of `feat/meeting-room`. Its meeting lane already speaks the protocol; until it adds `seat_describe`, `/room-check` shows `describe: inferred` for it, and its Allow shows as `unknown` until a call has been tried.
 - `agy` signed in (the Penalties' engine in development).
 - Claude desktop with the Code tab, or the `claude` CLI. Python 3.10 or later.
@@ -125,6 +125,8 @@ claude plugin validate --strict wireframe
 The room folder keeps its working state under `meetings/<meeting_id>/` (prompts, `raw/<n>.json`, `conductor.jsonl`, `running.json`, `summary.md`) and, at its root, `ledger.jsonl` and `po-log.jsonl`. It is not in git: it can hold confidential datasheet numbers. The plugin writes nothing under the exchange folder's `meeting/`; every record goes through WFS's `meeting.*` commands.
 
 ## Changes
+
+- **0.3.2.** On macOS the plugin finds WireFrameShape's bridge in `/Applications/WireFrameShape.app/Contents/MacOS/` and then `~/Applications/WireFrameShape.app/Contents/MacOS/` when it is not on `PATH` (Claude started from the Dock has only the system's short `PATH`), in work folders, in meeting rooms (when `wfs.server` is the bare default name) and in `wireframe setup --find`. A path you set (`WIREFRAME_WFS_SERVER`, your settings, a path in `wfs.server`) still wins, then `PATH`. Linux does not look in Applications. When nothing is found on a Mac, the notice names the Applications path it looked at and points to `/wireframe-setup`. WireFrameEDA needs no change: its macOS package keeps `wf-mcp-server` inside `WireFrameEDA.app/Contents/MacOS/`, but the plugin uses its own bridge to the app's socket there, and `wf-mcp-server` is looked up only on Windows or when you set it.
 
 - **0.3.1.** WireFrameShape's seat and servers start `wfs-mcp-server` (the bridge every package ships), not `wireframeshape-cli`, which no package carries: `wfs.server` in `room.json` (default `wfs-mcp-server`), `wfs.server` and `WIREFRAME_WFS_SERVER` in the person's settings, `--wfs-server` in `room init` and `wireframe setup`. `wfs.cli` stays for the dry run only. WireFrameEDA is pinned like WireFrameShape (`data/wfe-seat.json`: version 2.1.0 and its seat rules' hash; a moved pin only warns). The fakes carry what the real lanes send, and `tests/test_real_wfs_lane.py` checks the plugin against a real WireFrameShape window.
 - The pinned seat protocol text (`docs/seat-protocol-1.0.md`) still has the 0.3.0 wording for the program that serves the lane; it is re-pinned when WireFrameShape's own text settles.

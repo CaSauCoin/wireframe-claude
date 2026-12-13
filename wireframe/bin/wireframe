@@ -4,17 +4,16 @@
   wireframe check [--dir DIR] [--json]       what the plugin runs in DIR, whether the apps answer, what is to do
   wireframe setup [--wfs-server PATH] [--wfs-port N] [--wfe-socket PATH] [--wfe-bridge PATH] [--clear KEY]... [--find]
 
-setup writes only the settings file (<config home>/wireframe/claude.json); --find fills wfs_server from PATH.
+setup writes only the settings file (<config home>/wireframe/claude.json); --find fills wfs_server from PATH, or on macOS from WireFrameShape.app in Applications.
 Meeting rooms keep their own settings in room.json (bin/room init)."""
 import argparse
 import json
 import os
-import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
-from roomlib import userconfig, worksetup  # noqa: E402
+from roomlib import config, userconfig, worksetup  # noqa: E402
 
 
 def show_check(res):
@@ -38,7 +37,7 @@ def show_check(res):
     print("ready" if res["ready"] else "not ready")
 
 
-def main(argv):
+def main(argv, env=None, platform=None, app_dirs=None):
     ap = argparse.ArgumentParser(prog="wireframe", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check")
@@ -50,10 +49,11 @@ def main(argv):
     s.add_argument("--wfe-socket")
     s.add_argument("--wfe-bridge")
     s.add_argument("--clear", action="append", default=[], choices=sorted(worksetup.NAMES))
-    s.add_argument("--find", action="store_true", help="take wfs-mcp-server from PATH")
+    s.add_argument("--find", action="store_true", help="take wfs-mcp-server from PATH (on macOS also from WireFrameShape.app in Applications)")
     a = ap.parse_args(argv[1:])
+    env = os.environ if env is None else env
     if a.cmd == "check":
-        res = worksetup.check(a.dir)
+        res = worksetup.check(a.dir, env)
         if a.json:
             print(json.dumps(res, indent=2))
         else:
@@ -65,19 +65,20 @@ def main(argv):
         if v is not None:
             changes[key] = os.path.abspath(v) if isinstance(v, str) else v
     if a.find and "wfs_server" not in changes:
-        found = shutil.which("wfs-mcp-server")
+        found = config.find_wfs_server(env, platform, app_dirs)
         if not found:
-            sys.stderr.write("wireframe: wfs-mcp-server is not on PATH; give --wfs-server\n")
+            sys.stderr.write("wireframe: wfs-mcp-server is not on PATH%s; give --wfs-server\n"
+                             % (" or in WireFrameShape.app in Applications" if (platform or sys.platform) == "darwin" else ""))
             return 1
         changes["wfs_server"] = os.path.realpath(found)
     for k in a.clear:
         changes[k] = None
     if not changes:
-        res = userconfig.load()
+        res = userconfig.load(env)
         print(json.dumps({"settings_file": userconfig.path(), "settings": res}, indent=2))
         return 0
     try:
-        out = worksetup.apply(changes)
+        out = worksetup.apply(changes, env)
     except userconfig.UserConfigError as e:
         sys.stderr.write("wireframe: %s\n" % e)
         return 1

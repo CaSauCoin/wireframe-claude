@@ -88,7 +88,7 @@ def room_state_outside(folder):
                            "annotations": {"readOnlyHint": True}, "handler": handler}}
 
 
-def plan(kind, argv, env=None, windows=None):
+def plan(kind, argv, env=None, windows=None, platform=None, app_dirs=None):
     """("exec", argv) | ("bridge", socket path) | ("conductor",) | ("notice", name, instructions, tools)."""
     env = os.environ if env is None else env
     windows = (os.name == "nt") if windows is None else windows
@@ -103,7 +103,7 @@ def plan(kind, argv, env=None, windows=None):
         except config.ConfigError as e:
             return _notice(kind, "This meeting room's room.json is not usable, so %s is off: %s" % (kind, e))
         if kind == "wfs":
-            return ("exec", config.wfs_argv(cfg, "pm"))
+            return ("exec", config.wfs_argv(cfg, "pm", env, platform, app_dirs))
         return _wfe(config.wfe_socket(cfg, env), None, env, windows)
     if kind == "room":
         from .worksetup import work_tools
@@ -121,10 +121,9 @@ def plan(kind, argv, env=None, windows=None):
         if not (os.path.isfile(server) and os.access(server, os.X_OK)):
             return _notice("wfs", "WireFrameShape's MCP bridge set in your settings, %s, is not a program. %s" % (server, SETUP))
     else:
-        server = shutil.which(config.DEFAULT_SERVER, path=env.get("PATH"))
+        server = config.find_wfs_server(env, platform, app_dirs)
         if not server:
-            return _notice("wfs", "WireFrameShape's MCP bridge (wfs-mcp-server, installed with WireFrameShape) was not found on PATH, "
-                                  "so its tools are off. %s" % SETUP)
+            return _notice("wfs", config.missing_wfs_notice(SETUP, platform, app_dirs, env))
     return ("exec", wfs_work_argv(server, port))
 
 

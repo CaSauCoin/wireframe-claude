@@ -14,7 +14,7 @@ The plugin starts one server per app. Each tool's name carries its server:
 ## When a server has no tools
 
 - `wfe` lists nothing: WireFrameEDA is not running. Ask the person to start it and open the project. Its tools appear by themselves when it is up (the bridge tells Claude the list changed); do not ask them to restart Claude.
-- `wfs` lists nothing: its MCP bridge (`wfs-mcp-server`) is not found or set up. Run `/wireframe-setup`.
+- `wfs` lists nothing: its MCP bridge (`wfs-mcp-server`) is not found or set up. It is looked for on `PATH` and, on a Mac, in `WireFrameShape.app` in `/Applications` and `~/Applications`; the notice names where. Run `/wireframe-setup`.
 - `/wireframe-check` says what each server runs and what is missing.
 
 ## WireFrameEDA: you are the captain

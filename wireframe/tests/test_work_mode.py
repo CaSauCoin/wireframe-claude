@@ -196,6 +196,100 @@ class WorkMode(common.TempCase):
         self.assertEqual(self.plan("wfs")[0], "notice")
         self.assertEqual(servers.wfs_work_argv("/x/wfs-mcp-server", 7001), ["/x/wfs-mcp-server", "--connect", "127.0.0.1:7001"])
 
+    def _apps(self):
+        """A temporary /Applications and ~/Applications, each possibly holding WireFrameShape.app's bridge."""
+        sysapps, homeapps = os.path.join(self.tmp, "sysapps"), os.path.join(self.tmp, "home", "Applications")
+        self.env["HOME"] = os.path.join(self.tmp, "home")
+        inner = os.path.join("WireFrameShape.app", "Contents", "MacOS")
+        for d in (sysapps, homeapps):
+            os.makedirs(os.path.join(d, inner))
+        return [sysapps, homeapps], os.path.join(sysapps, inner), os.path.join(homeapps, inner)
+
+    def test_macos_finds_the_bridge_in_applications_after_path(self):
+        dirs, sysin, homein = self._apps()
+        kw = {"platform": "darwin", "app_dirs": dirs}
+        self.assertEqual(self.plan("wfs", **kw)[0], "notice")           # nothing anywhere
+        mine = program(homein, "wfs-mcp-server")
+        self.assertEqual(self.plan("wfs", **kw), ("exec", [mine]))      # ~/Applications
+        system = program(sysin, "wfs-mcp-server")
+        self.assertEqual(self.plan("wfs", **kw), ("exec", [system]))    # /Applications first
+        os.makedirs(os.path.join(self.tmp, "nobin"))
+        onpath = program(os.path.join(self.tmp, "nobin"), "wfs-mcp-server")
+        self.assertEqual(self.plan("wfs", **kw), ("exec", [onpath]))    # PATH wins
+        explicit = program(self.tmp, "wfs-mcp-server")
+        self.env["WIREFRAME_WFS_SERVER"] = explicit                     # a set path wins over both
+        self.assertEqual(self.plan("wfs", **kw), ("exec", [explicit]))
+
+    def test_macos_skips_a_candidate_that_is_not_an_executable_file(self):
+        dirs, sysin, homein = self._apps()
+        kw = {"platform": "darwin", "app_dirs": dirs}
+        with open(os.path.join(sysin, "wfs-mcp-server"), "w") as f:      # a file without the executable bit
+            f.write("x")
+        os.makedirs(os.path.join(homein, "wfs-mcp-server"))              # a folder of that name
+        self.assertEqual(self.plan("wfs", **kw)[0], "notice")
+        os.rmdir(os.path.join(homein, "wfs-mcp-server"))
+        ok = program(homein, "wfs-mcp-server")
+        self.assertEqual(self.plan("wfs", **kw), ("exec", [ok]))
+
+    def test_linux_never_looks_in_applications(self):
+        dirs, sysin, homein = self._apps()
+        program(sysin, "wfs-mcp-server")
+        plan = self.plan("wfs", platform="linux", app_dirs=dirs)
+        self.assertEqual(plan[0], "notice")
+        self.assertIn("was not found on PATH, so its tools are off", plan[2])
+        self.assertNotIn("Applications", plan[2])
+        self.assertIsNone(config.find_wfs_server(self.env, "linux", dirs))
+
+    def test_the_macos_notice_names_the_applications_path_and_setup(self):
+        dirs, sysin, homein = self._apps()
+        plan = self.plan("wfs", platform="darwin", app_dirs=dirs)
+        self.assertEqual(plan[0], "notice")
+        self.assertIn(os.path.join(dirs[0], "WireFrameShape.app", "Contents", "MacOS", "wfs-mcp-server"), plan[2])
+        self.assertIn("/wireframe-setup", plan[2])
+        self.assertEqual(config.mac_app_dirs({"HOME": "/h"}), ["/Applications", "/h/Applications"])
+
+    def test_room_mode_resolves_the_bare_default_name_the_same_way(self):
+        dirs, sysin, homein = self._apps()
+        room = os.path.join(self.tmp, "room")
+        os.makedirs(room)
+        raw = {"room": 1, "exchange": self.tmp, "wfs": {"port": 7001}}
+        with open(os.path.join(room, "room.json"), "w") as f:
+            json.dump(raw, f)
+        kw = {"platform": "darwin", "app_dirs": dirs}
+        cfg = config.load(room)
+        self.assertEqual(cfg["wfs"]["server"], "wfs-mcp-server")         # room.json and its defaults stay the bare name
+        self.assertEqual(config.wfs_argv(cfg, "pm", self.env, **kw)[0], "wfs-mcp-server")      # a miss: as before
+        mine = program(homein, "wfs-mcp-server")
+        self.assertEqual(config.wfs_argv(cfg, "pm", self.env, **kw)[0], mine)
+        self.assertEqual(config.seat_lane(cfg, "mechanics", self.env, **kw).argv[0], mine)
+        self.assertEqual(self.plan("wfs", room, **kw)[1][0], mine)
+        self.assertEqual(config.wfs_argv(cfg, "pm", self.env, platform="linux", app_dirs=dirs)[0], "wfs-mcp-server")
+        self.assertEqual(common.load_json(os.path.join(room, "room.json")), raw)
+        path = program(self.tmp, "wfs-mcp-server")                        # a path in wfs.server is used as written
+        cfg2 = config.validate(dict(raw, exchange=self.tmp, wfs={"server": path, "port": 7001}))
+        self.assertEqual(config.wfs_argv(cfg2, "pm", self.env, **kw)[0], path)
+
+    def test_setup_find_fills_the_applications_path_on_macos(self):
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader("wireframe_cli", WIREFRAME)
+        spec = importlib.util.spec_from_loader("wireframe_cli", loader)
+        cli = importlib.util.module_from_spec(spec)
+        loader.exec_module(cli)
+        dirs, sysin, homein = self._apps()
+        found = program(sysin, "wfs-mcp-server")
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["wireframe", "setup", "--find"], self.env, "darwin", dirs), 0)
+            self.assertEqual(userconfig.load(self.env)["wfs"]["server"], os.path.realpath(found))
+            worksetup.apply({"wfs_server": None}, self.env)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(cli.main(["wireframe", "setup", "--find"], self.env, "linux", dirs), 1)
+            self.assertIn("not on PATH", err.getvalue())
+        self.assertIsNone(userconfig.load(self.env)["wfs"]["server"])
+
     def test_settings_file_place(self):
         self.assertEqual(userconfig.path({"HOME": "/h"}), "/h/.config/wireframe/claude.json")
         self.assertEqual(userconfig.path({"XDG_CONFIG_HOME": "/c", "HOME": "/h"}), "/c/wireframe/claude.json")

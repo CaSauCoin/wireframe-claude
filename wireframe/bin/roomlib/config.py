@@ -2,6 +2,8 @@
 of every WFS server the room starts is built here, from constants, so a test can inspect it."""
 import json
 import os
+import shutil
+import sys
 
 from . import jsonio
 
@@ -15,6 +17,7 @@ SCOPE_PM = "read_project,inspect_geometry,meeting_records"
 SCOPE_RECORD = "read_project,meeting_records"    # the recording child
 FORBIDDEN_WORDS = ("--meeting-chair", "meeting_chair", "drive_ui", "WIREFRAMESHAPE_MEETING_CHAIR")
 DEFAULT_SERVER = "wfs-mcp-server"
+MAC_APP_BRIDGE = os.path.join("WireFrameShape.app", "Contents", "MacOS", DEFAULT_SERVER)    # where the .dmg's app keeps the bridge
 DEV_CLI = "wireframeshape-cli"    # the development CLI: only the dry run (--headless) starts it, and no package ships it
 MISSING_SERVER = ("wfs.server is missing: room.json has wfs.cli, but WireFrameShape no longer ships a command-line tool and "
                   "the room does not start it. Put the path of WireFrameShape's MCP bridge in wfs.server "
@@ -127,22 +130,64 @@ def load(room_dir):
     return cfg
 
 
-def wfs_argv(cfg, kind):
+def wfs_argv(cfg, kind, env=None, platform=None, app_dirs=None):
     """The argv of a WFS server: kind is pm or record. Built from constants only. (The mechanics seat's lane is seat_lane's.)"""
     _need(kind in ("pm", "record"), "unknown server kind")
     scope = {"pm": SCOPE_PM, "record": SCOPE_RECORD}[kind]
     if cfg.get("dryrun"):
         argv = [cfg["wfs"].get("cli") or DEV_CLI, "mcp", "--headless"]     # the one use of the development CLI
     else:
-        argv = [_server(cfg), "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
+        argv = [_server(cfg, env, platform, app_dirs), "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
     argv += ["--scope", scope, "--allow-path", cfg["exchange"]]
     check_argv(argv)
     return argv
 
 
-def _server(cfg):
+def _is_program(path):
+    return bool(path) and os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def mac_app_dirs(env=None):
+    """Where a Mac keeps apps: /Applications, then ~/Applications (HOME from env)."""
+    env = os.environ if env is None else env
+    home = env.get("HOME") or os.path.expanduser("~")
+    return ["/Applications", os.path.join(home, "Applications")]
+
+
+def find_wfs_server(env=None, platform=None, app_dirs=None):
+    """Where WireFrameShape's MCP bridge is, when nothing names it: PATH first, then, on macOS only, inside
+    WireFrameShape.app in /Applications and ~/Applications (Claude from the Dock has only the system's short PATH, and
+    the .dmg's app is never on it). A candidate counts only when it is an executable file. None when not found.
+    platform and app_dirs are injectable for tests; the person's own settings are the caller's business."""
+    env = os.environ if env is None else env
+    platform = sys.platform if platform is None else platform
+    found = shutil.which(DEFAULT_SERVER, path=env.get("PATH"))
+    if found:
+        return found
+    if platform == "darwin":
+        for d in (mac_app_dirs(env) if app_dirs is None else app_dirs):
+            cand = os.path.join(d, MAC_APP_BRIDGE)
+            if _is_program(cand):
+                return cand
+    return None
+
+
+def missing_wfs_notice(setup_hint, platform=None, app_dirs=None, env=None):
+    """The words for a miss. On macOS they name the Applications folders that were looked in."""
+    platform = sys.platform if platform is None else platform
+    base = "WireFrameShape's MCP bridge (wfs-mcp-server, installed with WireFrameShape) was not found on PATH"
+    if platform == "darwin":
+        looked = " or ".join(os.path.join(d, MAC_APP_BRIDGE) for d in (mac_app_dirs(env) if app_dirs is None else app_dirs))
+        return "%s, nor at %s, so its tools are off. If WireFrameShape is installed somewhere else, %s" % (base, looked, setup_hint[0].lower() + setup_hint[1:])
+    return "%s, so its tools are off. %s" % (base, setup_hint)
+
+
+def _server(cfg, env=None, platform=None, app_dirs=None):
     _need(cfg["wfs"].get("server"), MISSING_SERVER)
-    return cfg["wfs"]["server"]
+    server = cfg["wfs"]["server"]
+    if server == DEFAULT_SERVER:        # the bare default name: resolve it now; room.json stays as written
+        return find_wfs_server(env, platform, app_dirs) or server
+    return server
 
 
 def check_argv(argv):
@@ -175,7 +220,7 @@ def wfe_socket(cfg, env=None):
     return default_wfe_socket(env)
 
 
-def seat_lane(cfg, seat):
+def seat_lane(cfg, seat, env=None, platform=None, app_dirs=None):
     """The lane of a seat (seat protocol 1.0): WFS's MCP bridge in its meeting-lane mode for mechanics, WireFrameEDA's
     socket for electronics; None in a dry run (the seats are stand-ins). The argv is exactly [server, "--meeting-lane", "--connect", "127.0.0.1:<port>"]:
     no scope, no token, no chair."""
@@ -184,7 +229,7 @@ def seat_lane(cfg, seat):
     if cfg.get("dryrun"):
         return None
     if seat == "mechanics":
-        argv = [_server(cfg), "--meeting-lane", "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
+        argv = [_server(cfg, env, platform, app_dirs), "--meeting-lane", "--connect", "127.0.0.1:%d" % cfg["wfs"]["port"]]
         check_argv(argv)
         return ProcessLane(argv)
     return SocketLane(wfe_socket(cfg))
