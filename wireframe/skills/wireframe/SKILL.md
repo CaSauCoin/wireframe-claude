@@ -11,6 +11,10 @@ The plugin starts one server per app. Each tool's name carries its server:
 - `mcp__plugin_wireframe_wfs__<tool>`: **WireFrameShape**, the window when it runs, else a headless session.
 - `mcp__plugin_wireframe_room__<tool>`: outside a meeting room only `room_state`, `wireframe_check` and `wireframe_setup`. In a folder with `room.json` it is the meeting's conductor: follow the `room-pm` skill there, not this one.
 
+## A product to build
+
+A whole device, or work for both apps: use `/pm` (the `pm` skill). It plans the project, hands the work to each app's Penalty, checks the results with the engines and reports to the person. This skill is for work the person asks Claude to do itself.
+
 ## When a server has no tools
 
 - `wfe` lists nothing: WireFrameEDA is not running. Ask the person to start it and open the project. Its tools appear by themselves when it is up (the bridge tells Claude the list changed); do not ask them to restart Claude.

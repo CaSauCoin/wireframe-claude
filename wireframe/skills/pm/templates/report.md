@@ -1,0 +1,34 @@
+# Report <<NN>>: <<product name>>
+
+- Date: <<date>>
+- Summary (three lines):
+  1. <<line>>
+  2. <<line>>
+  3. <<line>>
+
+## Requirements
+
+| id | state (met / at risk / not met / not checked) | number | source (tool and call) |
+|---|---|---|---|
+| REQ-1 | <<state>> | <<number and unit>> | <<source>> |
+
+## What changed
+
+- WireFrameEDA: <<changes>>
+- WireFrameShape: <<changes>>
+
+## Decisions waiting
+
+- <<decision, options, who must choose>>
+
+## Spent
+
+- <<jobs, rework rounds, MCP calls, against the plan's caps>>
+
+## Not checked, and why
+
+- <<item and reason>>
+
+## Next step
+
+<<what comes next and what the PO must say>>

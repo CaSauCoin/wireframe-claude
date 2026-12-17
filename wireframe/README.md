@@ -35,6 +35,17 @@ If you set up WireFrameShape's or WireFrameEDA's own MCP servers by hand before 
 
 The plugin's folder is the clone of this repository's `wireframe/`, or the copy Claude keeps under `~/.claude/plugins/`.
 
+## Projects: from a requirement to checked designs
+
+`/pm <your requirement>` in a project folder (a work folder with no `room.json`) runs the `pm` skill. Claude is the project manager (PM) and you are the product owner (PO): only you decide. The PM turns your high-level requirement into numbered requirements, a plan of work packages, work orders to each app's Penalty (WireFrameEDA for electronics, WireFrameShape for mechanics), engine checks of what they report, the link between the apps, and a report you can act on. It never edits a design itself, apart from WireFrameEDA's brief, which it writes from the requirements you approved; for hands-on work use the `wireframe` skill. Firmware is not available yet and is listed as open.
+
+- **Four gates.** The PM stops and continues only on your own words at: G1 the requirements; G2 the plan and its budget; G3 every decision that crosses the two domains or changes cost, size, look, safety or a regulated item; G4 the delivery report. It also stops at once on an escalation (an app absent, a quota spent, a cap reached, a report an engine read contradicts, the two sides in conflict).
+- **Two folders.** The pipeline runs in the project folder and keeps its records in `pm/` (`requirements.md`, `plan.md`, `journal.md`, `reports/`, `meeting-request-<NN>.md`); they are the state, so `/pm` and `/pm-status` rebuild everything from them after a restart. A decision both Penalties must argue on the record goes to a meeting room (a folder made with `room init`); the PM writes a meeting request and tells you the steps. A room is read-only for the PM, so work orders are never sent from there.
+- **What it costs.** Every worker job spends your model key, and every agent tool call is a metered MCP call (WireFrameEDA 2.1.0 counts the Penalty's own calls too). The plan states a cap per work package (default 1 job and 2 reworks) and in all, and the PM asks before going past it. A spent quota stops the work; the PM never switches a worker to another model.
+- **Verification.** A worker's report is a claim. A work package is done only when the engines' reads of this session say so.
+- **WireFrameEDA's job calls block.** While one runs the PM cannot answer you; it tells you before it starts one.
+- `/pm-status` shows where the project stands and changes nothing.
+
 ## Meeting rooms
 
 A room runs a WireFrameShape (WFS) and WireFrameEDA design meeting. It follows ADR 0028 and ADR 0019.
@@ -44,7 +55,7 @@ A room runs a WireFrameShape (WFS) and WireFrameEDA design meeting. It follows A
 - **The PM never records a seat's turn.** A guard hook refuses it, and refuses chair's calls without your own words.
 - **A decision takes two keys.** You decide in Claude, then confirm once per decision on WFS's meeting card (or decide in WireFrameEDA's Meeting tab).
 
-Dispatch and action items (stage 3) are not built.
+Dispatch is not done from a room: see "Projects: from a requirement to checked designs" above. Actions go into `summary.md` as proposed work packages.
 
 ### What you need
 
@@ -116,15 +127,17 @@ claude plugin validate --strict wireframe
 - **The dry run** (`WFS_REPO=<WireFrameShape checkout> WFS_CLI=<development wireframeshape-cli> python3 tests/dryrun.py`, also run by the unit tests when both are set). No model, no window. The real WFS engine runs headless in a scratch folder under an isolated HOME; seats are labelled stand-ins built from small invented fixtures of the SK-1 sensor box (`tests/fixtures/dryrun/`); a scripted PM plays the skill's calls, each through the real hook; the test plays the chair with a second session (the chair flag exists only in `tests/dryrun.py`). It then checks the records against the contract schemas with `wfs_lab contracts`, reads the meeting back with a fresh session and checks the minutes' approval hash. It cannot show a real Penalty's answer or the Allow card.
 - **The real WFS lane** (`python3 tests/real_wfs_lane.py`, skipped when the programs are absent; set `WFS_BIN` to the folder holding `wireframeshape` and `wfs-mcp-server`): starts the window under `xvfb-run` with `--control`, an isolated profile and no sign-in, and runs `seat_client` against `wfs-mcp-server --meeting-lane`: `describe()`, the reads, `is_busy`, the typed refusals and `lane_held`. No model, no key, nothing paid.
 - **A live check of the lanes** (by hand, never in the unit tests): start `wireframeshape --control <port>` on a private display with an isolated HOME and `WIREFRAMESHAPE_NO_SIGN_IN=1`, open View, Penalty, make any call on the seat lane and press Allow on the card; then `bin/room refresh-policy --from-app` and a `SeatClient` read show the lane end to end.
-- **Evals** (`evals/`, five cases with mocked servers; only the PM's model runs, so each run costs Claude usage): `claude plugin eval wireframe --allow-tools "mcp__plugin_wireframe_*" --runs 3`. The pass mark is all five cases at 3 of 3.
+- **Evals** (`evals/`, ten cases with mocked servers: five for the room, five for `/pm`; only the PM's model runs, so each run costs Claude usage): `claude plugin eval wireframe --allow-tools "mcp__plugin_wireframe_*" --runs 3`. The pass mark is all ten cases at 3 of 3.
 
 ## Files
 
-`.claude-plugin/plugin.json`, `.mcp.json` (servers `wfe`, `wfs` and `room`, all started by `bin/room-server`, which asks `roomlib/servers.py` what each is in this folder), `hooks/` (`hooks.json`, `room_hook`; they act only in a folder with `room.json`), `commands/` (`wireframe-*` for work, `room*` for meetings), `skills/wireframe/`, `skills/room-pm/` (`SKILL.md`, `reference.md`, `prompts/`), `bin/` (`wireframe` for the person's setup, `room` for rooms, `room-server`, `room-conductor`, `roomlib/`: `wfe_bridge.py` is the bridge, `userconfig.py` and `worksetup.py` the settings), `data/` (the pinned class table, WFS pins, contract schemas and the protocol text's hash), `docs/seat-protocol-1.0.md` (the pinned protocol), `templates/`, `tests/`, `evals/`.
+`.claude-plugin/plugin.json`, `.mcp.json` (servers `wfe`, `wfs` and `room`, all started by `bin/room-server`, which asks `roomlib/servers.py` what each is in this folder), `hooks/` (`hooks.json`, `room_hook`; they act only in a folder with `room.json`), `commands/` (`wireframe-*` for work, `pm` and `pm-status` for projects, `room*` for meetings), `skills/wireframe/`, `skills/room-pm/` (`SKILL.md`, `reference.md`, `prompts/`), `skills/pm/` (`SKILL.md`, `reference.md`, `templates/`, `prompts/`), `bin/` (`wireframe` for the person's setup, `room` for rooms, `room-server`, `room-conductor`, `roomlib/`: `wfe_bridge.py` is the bridge, `userconfig.py` and `worksetup.py` the settings), `data/` (the pinned class table, WFS pins, contract schemas and the protocol text's hash), `docs/seat-protocol-1.0.md` (the pinned protocol), `templates/`, `tests/`, `evals/`.
 
 The room folder keeps its working state under `meetings/<meeting_id>/` (prompts, `raw/<n>.json`, `conductor.jsonl`, `running.json`, `summary.md`) and, at its root, `ledger.jsonl` and `po-log.jsonl`. It is not in git: it can hold confidential datasheet numbers. The plugin writes nothing under the exchange folder's `meeting/`; every record goes through WFS's `meeting.*` commands.
 
 ## Changes
+
+- **0.4.0.** The `pm` skill and the `/pm` and `/pm-status` commands: a pipeline from a product owner's requirement to checked designs, with four gates, records in `pm/`, work orders to each app's Penalty, engine checks, and meeting requests for decisions. Five eval cases. The room's PM takes a meeting request file and writes actions as proposed work packages.
 
 - **0.3.2.** On macOS the plugin finds WireFrameShape's bridge in `/Applications/WireFrameShape.app/Contents/MacOS/` and then `~/Applications/WireFrameShape.app/Contents/MacOS/` when it is not on `PATH` (Claude started from the Dock has only the system's short `PATH`), in work folders, in meeting rooms (when `wfs.server` is the bare default name) and in `wireframe setup --find`. A path you set (`WIREFRAME_WFS_SERVER`, your settings, a path in `wfs.server`) still wins, then `PATH`. Linux does not look in Applications. When nothing is found on a Mac, the notice names the Applications path it looked at and points to `/wireframe-setup`. WireFrameEDA needs no change: its macOS package keeps `wf-mcp-server` inside `WireFrameEDA.app/Contents/MacOS/`, but the plugin uses its own bridge to the app's socket there, and `wf-mcp-server` is looked up only on Windows or when you set it.
 

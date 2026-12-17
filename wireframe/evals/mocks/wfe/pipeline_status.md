@@ -1,0 +1,1 @@
+{"project":"sk1-main","stages":[{"stage":"brief","gate":"pass"},{"stage":"architecture","gate":"pass"},{"stage":"parts","gate":"pass"},{"stage":"netlist","gate":"fail","seen":{"unconnected_pins":7,"nets":41},"next":"connect the 7 unconnected pins, then re-run the netlist gate"},{"stage":"schematic","gate":"not_run"}],"run":{"state":"reached"}}
