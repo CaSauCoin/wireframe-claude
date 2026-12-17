@@ -56,7 +56,7 @@ def good_state():
             "gates": {g: {"state": "pending", "at": None, "ledger_ref": None, "reason": None} for g in ("G1", "G2", "G3", "G4", "G5")},
             "reqs": [{"id": "REQ-1", "state": "open", "check": None}],
             "wps": [{"id": "WP-E1", "member": "wfe", "state": "planned", "depends": [], "cap": {"jobs": 2, "reworks": 1}, "attempts": 0}],
-            "jobs": [], "budget": {"caps": dict(caps, jobs=3), "used": {k: 0 for k in store.UNITS}, "warn_at": 0.8},
+            "jobs": [], "hlr": ["001"], "web_research": "ask", "concept_choice": None, "budget": {"caps": dict(caps, jobs=3), "used": {k: 0 for k in store.UNITS}, "warn_at": 0.8},
             "open_questions": 0, "created": "2026-12-17T00:00:00.000Z", "updated": "2026-12-17T00:00:00.000Z"}
 
 

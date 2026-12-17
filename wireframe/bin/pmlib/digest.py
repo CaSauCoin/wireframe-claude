@@ -34,6 +34,7 @@ def lines(root, st=None):
     used = store.budget_used(root)
     out = ["%s | lane %s | phase %s | guard %s" % (st.get("product") or "-", st["lane"], st["phase"], st["guard"])]
     out.append("gates: " + " ".join("%s %s" % (g, st["gates"][g]["state"]) for g in GATES))
+    out.append("hlr: %s | web research: %s | concept: %s" % (", ".join(st["hlr"]) or "-", st["web_research"], st["concept_choice"] or "-"))
     counts = {}
     for r in st["reqs"]:
         counts[r["state"]] = counts.get(r["state"], 0) + 1

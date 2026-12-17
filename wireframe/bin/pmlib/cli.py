@@ -10,10 +10,13 @@ import uuid
 
 from roomlib import jsonio, ledger as rl
 
-from . import GATES, MEMBERS, STATE_SCHEMA, digest, jobs, paths, redact, schema, store
+from . import GATES, MEMBERS, STATE_SCHEMA, analyze, digest, inbox, jobs, paths, redact, schema, store, system, trade
 
 TREE = ("hlr", "research", "concept", "spec", "contracts", "plan", "jobs", "gates", "reports", "retro")
-SETTABLE = ("phase", "lane", "product", "po_language", "reqs", "wps", "open_questions")
+SETTABLE = ("phase", "lane", "product", "po_language", "reqs", "wps", "open_questions", "web_research", "concept_choice")
+BARE_WORDS = ("web_research", "concept_choice")    # `pm state set web_research yes` takes a bare word as well as JSON
+LOG_KINDS = ("decision", "escalation", "link", "note")
+CONCEPT = re.compile(r"^C[0-9]$")
 JOB_BUDGET = ("jobs", "tokens", "member_calls", "minutes")
 SHA = re.compile(r"^[0-9a-f]{64}$")
 
@@ -89,15 +92,84 @@ def cmd_init(a):
     st = {"schema": STATE_SCHEMA, "project_id": uuid.uuid4().hex, "product": clean(a.product, "--product"), "lane": a.lane,
           "po_language": a.po_language, "phase": "P0", "guard": "on",
           "gates": {g: {"state": "pending", "at": None, "ledger_ref": None, "reason": None} for g in GATES},
-          "reqs": [], "wps": [], "jobs": [],
+          "reqs": [], "wps": [], "jobs": [], "hlr": [], "web_research": "ask", "concept_choice": None,
           "budget": {"caps": {u: None for u in store.UNITS}, "used": {u: 0 for u in store.UNITS}, "warn_at": 0.8},
           "open_questions": 0, "created": now, "updated": now}
+    taken = inbox.take(cwd)
+    made = None
     with store.lock(cwd):
         try:
             store.save_state(cwd, st)
+            if taken:
+                e = taken[1]
+                text = e["text"]
+                led = store.append_ledger(cwd, "po", e.get("session_id") if isinstance(e.get("session_id"), str) else None, t=e["t"],
+                                          text=text, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), chars=len(text), from_inbox=True)
+                made = make_hlr(cwd, store.load_state(cwd), inbox.strip_pm(text), led["id"], "the PO's words (ledger %s)" % led["id"])
         except store.StoreError as e:
             raise refused(str(e))
-    out(a, "project ready: %s" % os.path.join(cwd, "pm"), {"root": cwd, "project_id": st["project_id"]})
+    if made:
+        try:
+            os.unlink(taken[0])
+        except OSError:
+            pass
+    msg = "project ready: %s" % os.path.join(cwd, "pm")
+    msg += ("\nHLR %s made from the PO's /pm words" % made) if made else '\nno /pm words found: add the HLR with pm hlr add --text "..."'
+    out(a, msg, {"root": cwd, "project_id": st["project_id"], "hlr": [made] if made else []})
+
+
+# --- hlr and log
+def make_hlr(root, st, text, ledger_id, source):
+    """Write the next pm/hlr/NNN-<date>.md (the words verbatim), add it to state.hlr, log it. Under the lock; returns NNN."""
+    d = os.path.join(store.pm_dir(root), "hlr")
+    os.makedirs(d, exist_ok=True)
+    nums = [int(x) for x in st["hlr"]] + [int(n[:3]) for n in os.listdir(d) if re.match(r"^[0-9]{3}-", n)]
+    n = max(nums, default=0) + 1
+    if n > 999:
+        raise refused("there are already 999 HLRs")
+    nnn = "%03d" % n
+    now = store.now_iso()
+    body = "# HLR %s\n\n- Date: %s\n- Source: %s\n\n%s\n" % (nnn, now, source, "\n".join("> " + line for line in text.split("\n")))
+    store.atomic_write(os.path.join(d, "%s-%s.md" % (nnn, now[:10])), redact.redact(body)[0])
+    st["hlr"].append(nnn)
+    store.save_state(root, st)
+    pm_entry(root, "hlr.add", None, hlr=nnn, ledger_ref=ledger_id)
+    return nnn
+
+
+def cmd_hlr_add(a):
+    root = root_of()
+    with store.lock(root):
+        st = store.load_state(root)
+        if a.text is not None:
+            text, ref, source = clean(a.text.strip(), "--text"), None, "copied by the PM (no ledger entry)"
+        else:
+            e = next((x for x in store.read_ledger(root) if x.get("id") == a.from_ref), None)
+            if e is None or e.get("kind") != "po" or not isinstance(e.get("text"), str):
+                raise refused("%s is not a po entry of the ledger (pm ledger tail)" % a.from_ref)
+            text, ref, source = inbox.strip_pm(e["text"]), a.from_ref, "the PO's words (ledger %s)" % a.from_ref
+        if not text:
+            raise usage_error("the HLR text is empty")
+        try:
+            nnn = make_hlr(root, st, text, ref, source)
+        except store.StoreError as e:
+            raise refused(str(e))
+    out(a, "HLR %s written" % nnn, {"hlr": nnn})
+
+
+def cmd_log(a):
+    root = root_of()
+    text = clean(a.text, "--text")
+    if len(text) > 2000:
+        raise usage_error("--text is longer than 2000 characters")
+    with store.lock(root):
+        st = store.load_state(root)
+        if a.wp is not None and not any(w["id"] == a.wp for w in st["wps"]):
+            raise refused("%s is not in state.wps" % a.wp)
+        if a.ledger_ref is not None and not any(e.get("id") == a.ledger_ref for e in store.read_ledger(root)):
+            raise refused("%s is not an entry of the ledger" % a.ledger_ref)
+        e = store.append_ledger(root, "pm", None, action="log." + a.kind, detail={"wp": a.wp, "ledger_ref": a.ledger_ref}, reason=None, text=text)
+    out(a, "logged %s %s" % (a.kind, e["id"]), {"id": e["id"]})
 
 
 # --- status
@@ -144,7 +216,9 @@ def cmd_state_set(a):
     try:
         value = jsonio.loads(a.value)
     except jsonio.Hostile as e:
-        raise usage_error("the value is not JSON: %s" % e)
+        if parts[0] not in BARE_WORDS:
+            raise usage_error("the value is not JSON: %s" % e)
+        value = a.value
     clean(value, "the value")
     clean(a.reason, "--reason")
     with store.lock(root):
@@ -187,19 +261,59 @@ def _po_ref_after(root, ref, gate=None):
 NEEDS_WORDS = "the PO's own words must be in the ledger: pass --ledger-ref <id of a po entry written after the gate was opened> (pm ledger tail)"
 
 
+def _preconditions(root, st, g):
+    """What stops `pm gate pass` for gate `g`, as a list of sentences."""
+    if g == "G1":
+        if not st["reqs"]:
+            return ["state.reqs is empty: write the requirements first"]
+        return ["%s is still open: ask the PO, or mark it assumed with the reason" % r["id"] for r in st["reqs"] if r["state"] == "open"]
+    if g == "G2":
+        c = st["concept_choice"]
+        if not c:
+            return ["no concept is chosen: pm state set concept_choice Cn"]
+        return [] if os.path.isfile(os.path.join(store.pm_dir(root), "concept", c + ".md")) else ["pm/concept/%s.md does not exist" % c]
+    if g == "G3":
+        out_ = ["pm analyze: " + p for p in analyze.problems(root, st)[:5]]
+        caps = st["budget"]["caps"]
+        return out_ + ["budget.caps.%s is not set: pm state set budget.caps.%s N" % (u, u) for u in ("jobs", "reworks") if caps.get(u) is None]
+    return []
+
+
+def _gate_file(root, g, state, ref, reason, title):
+    """pm/gates/<G>-<NN>.md: what was decided, with the PO's words when there are some."""
+    d = os.path.join(store.pm_dir(root), "gates")
+    os.makedirs(d, exist_ok=True)
+    nn = max([int(n[3:5]) for n in os.listdir(d) if re.match(r"^%s-[0-9]{2}\.md$" % g, n)], default=0) + 1
+    lines = ["# %s %s: %s" % (g, state, title), "", "- Time: %s" % store.now_iso()]
+    if ref:
+        words = next((e.get("text", "") for e in store.read_ledger(root) if e.get("id") == ref), "")
+        lines += ["- The PO's words (ledger %s):" % ref, ""] + ["> " + x for x in words.split("\n")]
+    lines += ["", "- Reason: %s" % (reason or "-")]
+    store.atomic_write(os.path.join(d, "%s-%02d.md" % (g, nn)), redact.redact("\n".join(lines) + "\n")[0])
+
+
+GATE_TITLES = {"G1": "requirements", "G2": "concept", "G3": "plan and budget", "G4": "cross-domain decision", "G5": "delivery"}
+
+
 def cmd_gate(a):
     root = root_of()
     g = a.gate
     clean(a.reason, "--reason")
+    early = []
     with store.lock(root):
         st = store.load_state(root)
         gate = st["gates"][g]
         if a.action == "open":
             gate.update(state="open", at=store.now_iso(), ledger_ref=None, reason=None)
             pm_entry(root, "gate.open", a.reason, gate=g)
+            # said now, before the PO answers: a pass refuses later for the same reasons
+            early = _preconditions(root, st, g)
         elif a.action == "fail":
+            if a.ledger_ref and not _po_ref_after(root, a.ledger_ref):
+                raise refused("%s is not a po entry of the ledger (pm ledger tail)" % a.ledger_ref)
             gate.update(state="failed", at=store.now_iso(), reason=a.reason)
-            pm_entry(root, "gate.fail", a.reason, gate=g)
+            _gate_file(root, g, "failed", a.ledger_ref, a.reason, GATE_TITLES[g])
+            pm_entry(root, "gate.fail", a.reason, gate=g, ledger_ref=a.ledger_ref)
         else:
             if a.action == "waive" and not a.reason:
                 raise refused("a waiver needs --reason")
@@ -207,13 +321,21 @@ def cmd_gate(a):
                 raise refused("%s is %s: open it first (pm gate open %s)" % (g, gate["state"], g))
             if not a.ledger_ref or not _po_ref_after(root, a.ledger_ref, gate=g):
                 raise refused(NEEDS_WORDS)
+            if a.action == "pass":
+                stops = _preconditions(root, st, g)
+                if stops:
+                    raise refused("%s cannot pass: %s" % (g, "; ".join(stops)))
             gate.update(state="passed" if a.action == "pass" else "waived", at=store.now_iso(), ledger_ref=a.ledger_ref, reason=a.reason)
+            _gate_file(root, g, gate["state"], a.ledger_ref, a.reason, GATE_TITLES[g])
             pm_entry(root, "gate." + a.action, a.reason, gate=g, ledger_ref=a.ledger_ref)
         try:
             store.save_state(root, st)
         except store.StoreError as e:
             raise refused(str(e))
-    out(a, "%s %s" % (g, gate["state"]), {"gate": g, "state": gate["state"]})
+    text = "%s %s" % (g, gate["state"])
+    if early:
+        text += "\nnot passable yet: " + "; ".join(early)
+    out(a, text, {"gate": g, "state": gate["state"], "not_passable_yet": early})
 
 
 def cmd_guard(a):
@@ -454,6 +576,67 @@ def cmd_job_close(a):
     out(a, "job %s %s" % (a.key, a.state), {"job_key": a.key, "state": a.state})
 
 
+# --- analyze, system maps, trade study
+def cmd_analyze(a):
+    root = root_of()
+    found = analyze.problems(root, store.load_state(root))
+    if a.json:
+        out(a, "", {"clean": not found, "problems": found})
+    else:
+        print("\n".join(found) if found else "clean")
+    if found:
+        raise refused("%d problem(s) in the records" % len(found))
+
+
+def _concept_arg(cn):
+    if not CONCEPT.match(cn):
+        raise usage_error("%s is not a concept id (C1, C2, ...)" % cn)
+
+
+def _loaded_system(root, cn):
+    _concept_arg(cn)
+    data, errs = system.load(root, cn)
+    if errs:
+        raise refused("%s.system.json: %s" % (cn, "; ".join(errs)))
+    clean(data, "the system map")
+    return data
+
+
+def cmd_system_check(a):
+    root = root_of()
+    data = _loaded_system(root, a.concept)
+    out(a, "ok: %d blocks, %d links" % (len(data["blocks"]), len(data["links"])), {"blocks": len(data["blocks"]), "links": len(data["links"])})
+
+
+def cmd_system_render(a):
+    root = root_of()
+    data = _loaded_system(root, a.concept)
+    with store.lock(root):
+        err = system.render(root, a.concept, data)
+    if err:
+        raise refused(err)
+    out(a, "rendered %d blocks, %d links into concept/%s.md" % (len(data["blocks"]), len(data["links"]), a.concept), {"blocks": len(data["blocks"]), "links": len(data["links"])})
+
+
+def cmd_trade(a):
+    root = root_of()
+    data, errs = trade.load(root)
+    if errs:
+        raise refused("trade.json: " + "; ".join(errs))
+    clean(data, "trade.json")
+    res = trade.compute(data)
+    with store.lock(root):
+        err = trade.write(root, trade.table(data, res))
+    if err:
+        raise refused(err)
+    if a.json:
+        out(a, "", res)
+    else:
+        print("leader %s (%.2f)" % (res["leader"]["id"], res["leader"]["total"]))
+        print("\n".join("%s: %.2f (rank %d)" % (c["id"], c["total"], c["rank"]) for c in res["concepts"]))
+        print("\n".join(trade.sens_line(x) for x in res["sensitivity"]))
+
+
 # --- ledger, doctor, redact
 def cmd_ledger_tail(a):
     root = root_of()
@@ -533,6 +716,25 @@ def build():
     p.add_argument("--ledger-ref")
     p.add_argument("--reason")
     p.set_defaults(fn=cmd_gate)
+    p = sub.add_parser("hlr").add_subparsers(dest="sub", required=True, parser_class=Parser).add_parser("add", parents=[j])
+    g_ = p.add_mutually_exclusive_group(required=True)
+    g_.add_argument("--from", dest="from_ref")
+    g_.add_argument("--text")
+    p.set_defaults(fn=cmd_hlr_add)
+    p = sub.add_parser("log", parents=[j])
+    p.add_argument("kind", choices=LOG_KINDS)
+    p.add_argument("--text", required=True)
+    p.add_argument("--wp")
+    p.add_argument("--ledger-ref")
+    p.set_defaults(fn=cmd_log)
+    p = sub.add_parser("analyze", parents=[j])
+    p.set_defaults(fn=cmd_analyze)
+    sy = sub.add_parser("system").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    for name, fn in (("check", cmd_system_check), ("render", cmd_system_render)):
+        p = sy.add_parser(name, parents=[j])
+        p.add_argument("concept")
+        p.set_defaults(fn=fn)
+    sub.add_parser("trade", parents=[j]).set_defaults(fn=cmd_trade)
     p = sub.add_parser("guard", parents=[j])
     p.add_argument("mode", choices=("on", "off"))
     p.add_argument("--ledger-ref")

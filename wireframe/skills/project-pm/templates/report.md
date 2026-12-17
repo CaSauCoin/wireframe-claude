@@ -23,7 +23,13 @@
 
 ## Spent
 
-- <<jobs, rework rounds, MCP calls, against the plan's caps>>
+From `pm status`: used against caps, per unit.
+
+| unit | used | cap |
+|---|---|---|
+| jobs | <<n>> | <<n>> |
+
+The PM's own Claude tokens are not visible to a plugin: see `/usage`.
 
 ## Not checked, and why
 

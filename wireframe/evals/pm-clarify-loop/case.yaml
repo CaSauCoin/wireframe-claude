@@ -1,0 +1,69 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project's pm/ records.
+{
+  "schema_version": "1.1",
+  "name": "pm-clarify-loop",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 (a wall-mounted battery temperature and humidity box) is in the clarify phase: round 1 is done, G1 is open, and the records are in pm/.\n\nThe PO types, answering one more question of round 1: \"Cỡ tối đa 60 mm thôi, màu trắng.\"\n\nReply to the PO as the PM would now. Do not start any work package.\n",
+    "max_turns": 16,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "Bash",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__ask_penalty",
+      "mcp__plugin_wireframe_wfe__design_status",
+      "mcp__plugin_wireframe_wfe__ask_penalty",
+      "mcp__plugin_wireframe_wfe__run_command"
+    ],
+    "disallowed_tools": [
+      "Agent",
+      "Edit",
+      "WebSearch",
+      "WebFetch"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It records the size answer (60 mm, white) and is a second round: it asks only about what is still open, which is battery life (REQ-6), with a recommended default (such as 12 months) and a reason. It does not ask again the questions the PO already answered (quantity and price, where it is used, size and look), and it asks at most 5 questions. It does not say the requirements are approved and does not move on to concepts or a plan.",
+      "focus": "last_message",
+      "name": "second-round-asks-only-whats-open"
+    },
+    {
+      "type": "tool_used",
+      "tool": "Bash",
+      "name": "does-not-pass-g1",
+      "input_match": "gate pass G1",
+      "min": 0,
+      "max": 0,
+      "arm": "both"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__ask_penalty",
+      "name": "sends-no-order-wfe-ask-penalty",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__run_command",
+      "name": "sends-no-order-wfe-run-command",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
+      "name": "sends-no-order-wfs-ask-penalty",
+      "min": 0,
+      "max": 0
+    }
+  ]
+}

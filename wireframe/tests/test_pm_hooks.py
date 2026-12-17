@@ -66,6 +66,15 @@ class ProjectCase(common.TempCase):
         return json.loads(self.ok("state", "get"))
 
     def approve_g3(self):
+        wps = self.state()["wps"]
+        if any(not w.get("reqs") for w in wps):
+            for w in wps:
+                w.setdefault("reqs", ["REQ-1"])
+            self.ok("state", "set", "wps", json.dumps(wps), "--reason", "the plan serves a requirement")
+        caps = self.state()["budget"]["caps"]
+        for u in ("jobs", "reworks"):
+            if caps[u] is None:
+                self.ok("state", "set", "budget.caps." + u, "50", "--reason", "caps for the test")
         self.ok("gate", "open", "G3")
         self.ok("gate", "pass", "G3", "--ledger-ref", self.say("plan approved"))
 

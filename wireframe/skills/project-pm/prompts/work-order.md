@@ -3,6 +3,8 @@ Work order <<WP>> for <<APP>>.
 You are the Penalty of <<APP>>. A project manager (PM) coordinates the project and the product owner (PO) decides. You do the design work of this order in your own app; the PM reads the result with the engines and does not take your report as proof.
 
 Work package: <<WP>>
+Job: <<JOB_KEY>>
+Checks: <<CHECK_IDS>>
 
 Requirements this package serves, verbatim:
 <<REQ_LINES>>

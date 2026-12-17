@@ -14,6 +14,9 @@
     "reqs",
     "wps",
     "jobs",
+    "hlr",
+    "web_research",
+    "concept_choice",
     "budget",
     "open_questions",
     "created",
@@ -301,9 +304,36 @@
               "null"
             ],
             "pattern": "^C-[0-9]+$"
+          },
+          "impact": {
+            "enum": [
+              "high",
+              "low"
+            ]
           }
         }
       }
+    },
+    "hlr": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{3}$"
+      }
+    },
+    "web_research": {
+      "enum": [
+        "ask",
+        "yes",
+        "no"
+      ]
+    },
+    "concept_choice": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^C[0-9]$"
     },
     "wps": {
       "type": "array",
@@ -370,6 +400,13 @@
           "attempts": {
             "type": "integer",
             "minimum": 0
+          },
+          "reqs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^REQ-[0-9]+$"
+            }
           }
         }
       }

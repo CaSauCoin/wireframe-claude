@@ -14,6 +14,12 @@ def read(path):
         return f.read()
 
 
+def write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def write_json(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
@@ -50,6 +56,15 @@ class CliCase(common.TempCase):
         return json.loads(out)
 
     def approve_g3(self):
+        wps = self.state()["wps"]
+        if any(not w.get("reqs") for w in wps):
+            for w in wps:
+                w.setdefault("reqs", ["REQ-1"])
+            self.ok("state", "set", "wps", json.dumps(wps), "--reason", "the plan serves a requirement")
+        caps = self.state()["budget"]["caps"]
+        for u in ("jobs", "reworks"):
+            if caps[u] is None:
+                self.ok("state", "set", "budget.caps." + u, "50", "--reason", "caps for the test")
         self.ok("gate", "open", "G3")
         self.ok("gate", "pass", "G3", "--ledger-ref", self.say("approved, go"))
 
@@ -168,6 +183,7 @@ class StateAndGateTests(CliCase):
         self.assertIn("own words", err)
         self.assertEqual(self.pm("gate", "pass", "G1", "--ledger-ref", "no-such-id")[0], 3)
         ref = self.say("yes, G1 is fine")
+        self.ok("state", "set", "reqs", '[{"id": "REQ-1", "state": "must", "check": null}]', "--reason", "one requirement")
         self.ok("gate", "pass", "G1", "--ledger-ref", ref)
         g = self.state()["gates"]["G1"]
         self.assertEqual((g["state"], g["ledger_ref"]), ("passed", ref))
@@ -176,6 +192,8 @@ class StateAndGateTests(CliCase):
         old = self.say("an early yes")
         self.ok("gate", "open", "G2")
         self.assertEqual(self.pm("gate", "pass", "G2", "--ledger-ref", old)[0], 3)
+        self.ok("state", "set", "concept_choice", "C1", "--reason", "chosen")
+        write_text(os.path.join(self.proj, "pm", "concept", "C1.md"), "# C1\n")
         pm_id = json.loads(self.ok("ledger", "tail", "-n", "1", "--json"))[0]["id"]
         self.assertEqual(self.pm("gate", "pass", "G2", "--ledger-ref", pm_id)[0], 3)
         self.ok("gate", "pass", "G2", "--ledger-ref", self.say("yes now"))

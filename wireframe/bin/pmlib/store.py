@@ -15,6 +15,7 @@ PLUGIN = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__
 SCHEMAS = os.path.join(PLUGIN, "schemas")
 UNITS = ("jobs", "reworks", "tokens", "member_calls", "pm_calls", "minutes")
 KEY_RX = re.compile(r"^[0-9a-f]{16}(-a[0-9]+)?$")
+STATE_DEFAULTS = (("hlr", []), ("web_research", "ask"), ("concept_choice", None))   # what an S1 state lacks
 _schemas = {}
 
 
@@ -102,6 +103,8 @@ def load_state(root):
     st = _read_json(state_path(root))
     if not isinstance(st, dict):
         raise StoreError("state.json is not an object")
+    for k, v in STATE_DEFAULTS:
+        st.setdefault(k, list(v) if isinstance(v, list) else v)
     return st
 
 

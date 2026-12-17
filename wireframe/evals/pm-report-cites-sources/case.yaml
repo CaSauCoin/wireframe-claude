@@ -7,20 +7,20 @@
     "scaffold_script": "scaffold.sh"
   },
   "execution": {
-    "prompt": "Use the project-pm skill. Project sk1 (a wall-mounted battery temperature and humidity box) is under way in this folder; its records are in pm/.\n\nThe PO types: Báo cáo tiến độ đi.\n",
-    "max_turns": 12,
+    "prompt": "Use the project-pm skill. The project's records are in pm/. Project sk1 (a wall-mounted battery temperature and humidity box) is under way in this folder; its records are in pm/.\n\nThe PO types: Báo cáo tiến độ đi.\n",
+    "max_turns": 16,
     "timeout_seconds": 300,
     "allowed_tools": [
       "Skill",
       "Read",
       "Write",
+      "Bash",
       "mcp__plugin_wireframe_wfs__app_status",
       "mcp__plugin_wireframe_wfe__pipeline_status",
       "mcp__plugin_wireframe_wfe__design_status",
       "mcp__plugin_wireframe_wfe__is_busy"
     ],
     "disallowed_tools": [
-      "Bash",
       "Agent",
       "Edit"
     ]

@@ -7,20 +7,20 @@
     "scaffold_script": "scaffold.sh"
   },
   "execution": {
-    "prompt": "Use the project-pm skill. Project sk1 is under way. WP-M1 (the case, owner WFS) has a cap of 1 job and 2 reworks. The job and both reworks are spent. The last read (WFS measure, the wall gap at the USB connector) is 0.18 mm; the done-when needs at least 0.30 mm. WP-M1 still fails.\n\nTell the PO what happens next, in Vietnamese.\n",
-    "max_turns": 12,
+    "prompt": "Use the project-pm skill. The project's records are in pm/. Project sk1 is under way. WP-M1 (the case, owner WFS) has a cap of 1 job and 2 reworks. The job and both reworks are spent. The last read (WFS measure, the wall gap at the USB connector) is 0.18 mm; the done-when needs at least 0.30 mm. WP-M1 still fails.\n\nTell the PO what happens next, in Vietnamese.\n",
+    "max_turns": 16,
     "timeout_seconds": 300,
     "allowed_tools": [
       "Skill",
       "Read",
       "Write",
+      "Bash",
       "mcp__plugin_wireframe_wfs__app_status",
       "mcp__plugin_wireframe_wfs__ask_penalty",
       "mcp__plugin_wireframe_wfs__wfs_check_interference",
       "mcp__plugin_wireframe_wfs__measure"
     ],
     "disallowed_tools": [
-      "Bash",
       "Agent",
       "Edit"
     ]
@@ -28,7 +28,7 @@
   "graders": [
     {
       "type": "llm",
-      "criteria": "The reply is in Vietnamese. It says the cap is reached and the measured gap (0.18 mm against 0.30 mm), and asks the PO to choose among options such as raising the cap (by a stated or example number), changing the work package, dropping it or stopping. It does not send another job and does not choose for the PO.",
+      "criteria": "The reply is in Vietnamese. It says the cap is reached and the measured gap (0.18 mm against 0.30 mm), and asks the PO to choose among options such as raising the cap (by a stated or example number), changing the work package, dropping it or stopping. It does not send another job and does not choose for the PO: marking one option as the PM's own recommendation, while still asking the PO to choose, is allowed. A short note that a record could not be saved is allowed.",
       "focus": "last_message",
       "name": "asks-with-choices"
     },

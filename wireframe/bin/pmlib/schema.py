@@ -1,5 +1,5 @@
 """A small JSON Schema checker: type, required, properties, additionalProperties, enum, const, items, minimum, maximum,
-minLength, maxLength, pattern, minItems, maxItems. No $ref. validate() returns the errors, each naming its path."""
+exclusiveMinimum, minLength, maxLength, pattern, minItems, maxItems. No $ref. validate() returns the errors, each naming its path."""
 import re
 
 _TYPES = {
@@ -33,6 +33,8 @@ def _check(v, s, path, errs):
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         if "minimum" in s and v < s["minimum"]:
             errs.append("%s: %s is below the minimum %s" % (path, v, s["minimum"]))
+        if "exclusiveMinimum" in s and v <= s["exclusiveMinimum"]:
+            errs.append("%s: %s must be above %s" % (path, v, s["exclusiveMinimum"]))
         if "maximum" in s and v > s["maximum"]:
             errs.append("%s: %s is above the maximum %s" % (path, v, s["maximum"]))
     if isinstance(v, str):

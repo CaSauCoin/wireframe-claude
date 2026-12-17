@@ -1,8 +1,17 @@
 # Reference for the project-pm skill
 
+Contents:
+1. WireFrameShape (WFS) tools
+2. WireFrameEDA tools
+3. The `pm` command reference
+4. The `pm/` layout
+5. What the PM may write
+6. Done-when examples
+7. An intake, done right
+
 Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plugin_wireframe_wfe__<tool>` (WireFrameEDA). Checked in the apps on 2026-12-17; copy, do not extend.
 
-## WireFrameShape (WFS)
+## 1. WireFrameShape (WFS)
 
 | Step | Call | Notes |
 |---|---|---|
@@ -16,7 +25,7 @@ Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plug
 | Link | `wfs_wfe_link_status`, `wfs_import_wfe_snapshot`, `wfs_plan_enclosure`, `wfs_sync_to_wfe`, `link_lock` | Writes only for a `WP-L` |
 | Meeting read | `execute meeting.agenda {meeting}` | Read-only |
 
-## WireFrameEDA
+## 2. WireFrameEDA
 
 | Step | Call | Notes |
 |---|---|---|
@@ -24,7 +33,7 @@ Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plug
 | Dispatch | `run_command {command}` | Penalty runs one slash command; blocks until done |
 | Dispatch | `ask_penalty {task}` | One bounded job, mode `job` by default; blocks until done. `wait_s` and `job` exist only for `mode: "consult"` |
 | Brief | `write_brief {requirement}` | The PM's one design write: the approved electronics REQs as numbered `MUST:` (numbers, units, every connector with its edge) / `ASSUMED:` / `OPEN:` lines. Never `summary`. It writes to the design |
-| Pipeline | `/pipeline run [until STAGE] [approved] [rollback] [model ID] [what you want]` | `approved` is the person's yes to the link's writes for that run: add it only when G2 approved them. `what you want` is one line: the brief carries the rest |
+| Pipeline | `/pipeline run [until STAGE] [approved] [rollback] [model ID] [what you want]` | `approved` is the person's yes to the link's writes for that run: add it only when G3 approved them. `what you want` is one line: the brief carries the rest |
 | Stages | brief, architecture, parts, netlist, schematic, board, placement, routing, verification, mechanical, release | In order |
 | Run ends | `done`, `reached` (every stage through `until` committed), `needs_person` (a question only the person can answer, or a change request past 3 rounds), `waiting` (the board went to WFS and it has not answered), `blocked`, `model_failed`, `cancelled`, `budget` | Anything but `done` or `reached` is an escalation |
 | Poll / stop | `is_busy`, `stop`, `job_status {job?, wait_s?}` | `job_status` is for long tools |
@@ -33,7 +42,62 @@ Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plug
 
 The room server in a work folder offers only `room_state`, `wireframe_check`, `wireframe_setup`.
 
-## Done-when examples (SK-1 sensor box, an invented product)
+## 3. The `pm` command reference
+
+Call: `"${CLAUDE_PLUGIN_ROOT}/bin/pm" <command>`. Exit codes: 0 ok, 2 usage, 3 refused by a rule, 4 a secret in the text, 5 not a project.
+
+| Command | Arguments and notes |
+|---|---|
+| `init` | `[--product P] [--lane full\|fast] [--po-language L]`. Also makes HLR 001 from the PO's `/pm` words, when the hook kept them |
+| `status` | `[--json]`. At most 40 lines. Includes `hlr`, `web research` and `concept` |
+| `hlr add` | `--from <po ledger id>` (strips a leading `/pm`) or `--text T` (copied by the PM; exit 4 on a secret) |
+| `state get` | `[path]`, for example `reqs`, `budget.caps` |
+| `state set` | `<path> <json> --reason R`. Settable: `phase`, `lane`, `product`, `po_language`, `reqs`, `wps`, `open_questions`, `budget.caps`, `web_research` (`yes\|no\|ask`), `concept_choice` (`C1`...). Gates, guard, jobs and `budget.used` are not settable |
+| `log` | `decision\|escalation\|link\|note --text T [--wp WP] [--ledger-ref ID]`. Text at most 2000 characters |
+| `gate open` | `Gn [--reason R]`. Allowed from any state: G4 is opened again for each decision |
+| `gate pass` | `Gn --ledger-ref <po id> [--reason R]`. Checks the preconditions: G1 no REQ `open` and `reqs` not empty; G2 `concept_choice` set and `concept/<Cn>.md` exists; G3 `pm analyze` clean and `budget.caps.jobs` and `.reworks` set. Writes `gates/Gn-NN.md` |
+| `gate waive` | `Gn --ledger-ref <po id> --reason R`. Skips the preconditions |
+| `gate fail` | `Gn [--ledger-ref ID] --reason R` |
+| `analyze` | `[--json]`. Exit 0 prints `clean`; exit 3 lists problems: checks file missing or invalid; a `must` REQ with no check; a check naming an unknown REQ; a check no WP serves (`check.req` in `wp.reqs` and same member); a WP with no REQs, an unknown dependency or a cycle; REQ ids in `state.reqs` and in `spec/requirements.md` differ |
+| `system check` / `system render` | `Cn`. 2 to 40 blocks, at most 80 links, unique ids, no dangling or self links, no orphan block. `render` fills the markers `<!-- system:begin -->` and `<!-- system:end -->` in `concept/Cn.md` |
+| `trade` | `[--json]`. Checks `concept/trade.json`; fills the `<!-- trade:begin -->` and `<!-- trade:end -->` markers in `concept/trade-study.md` with totals, leader and sensitivity |
+| `job new` | `--member wfe\|wfs --wp WP --goal G [--input ref[=sha256]] [--check C-n] [--budget JSON]`. Refused before G3 and past a cap. The same inputs return the existing job |
+| `job update` | `<key> [--state S] [--app-job ID] [--claim TEXT]`. States only move forward |
+| `job verdict` | `<key> --check C-n --claimed JSON --measured JSON --tool T`. Verdict: confirmed, overstated, contradicted, unmeasurable |
+| `job close` | `<key> --state verified\|rejected\|failed\|cancelled`. `verified` needs every check `confirmed` |
+| `ledger tail` | `[-n N] [--text]` |
+| `guard on\|off` | `off` needs `--ledger-ref <po id>` |
+| `doctor`, `redact` | Setup report; redacts stdin |
+
+## 4. The `pm/` layout
+
+```
+pm/
+  constitution.md        the rules (templates/constitution.md); amended only on the PO's words
+  state.json             THE state (written by pm only)
+  ledger.jsonl           append-only audit log (hooks and pm)
+  hlr/NNN-<date>.md      the PO's words, verbatim (pm hlr add)
+  research/analysis.md   the analysis of the HLR; research/sources.md the URLs and dates
+  concept/Cn.md, Cn.system.json, trade.json, trade-study.md, decision.md
+  spec/requirements.md   REQs in EARS form + the Clarifications log; spec/checks.json the checks as data
+  plan/plan.md, plan/risks.md
+  jobs/<job_key>.json    one per attempt (pm job)
+  gates/Gn-NN.md         one per pass, waive or fail (pm gate)
+  reports/NN.md, retro/NN.md, meeting-request-NN.md
+```
+
+Shapes:
+- `spec/checks.json`: an array of `{id: "C-1", req: "REQ-2", metric, comparator (<= < >= > == in_range), value, unit, tolerance?, member (wfe|wfs|wfc), tool, field}`.
+- `state.reqs`: `[{id: "REQ-1", state: must|assumed|open|met|at_risk|not_met|not_checked, check: "C-1"|null, impact?: high|low}]`.
+- `state.wps`: `[{id: "WP-M1", member: wfe|wfs|wfc|pm, state, depends: [], reqs: ["REQ-3"], cap: {jobs, reworks}, attempts: 0}]`. WP ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` the PM's own. No firmware WP until WireFrameCode exists.
+- `budget.caps`: `{jobs, reworks, tokens, member_calls, pm_calls, minutes}`, each a number or null.
+- Plan table: `id / owner / REQs / gist / done-when / depends / cap / state`. States: `planned`, `sent`, `checking`, `rework`, `verified`, `blocked`, `waiting_po`, `dropped`.
+
+## 5. What the PM may write
+
+Files under `pm/` except the ones `pm` owns; WireFrameEDA's brief (`write_brief {requirement}`, from the approved REQs, after G3); and the link moves a WP names (export, import, sync, lock). Nothing else: no schematic, board, model, setting or project. A meeting room's folder is not written from here.
+
+## 6. Done-when examples (SK-1 sensor box, an invented product)
 
 - WireFrameEDA `pipeline_status`: the gate `netlist` passes with 0 unconnected pins.
 - WireFrameEDA `design_status`: `done` is true.
@@ -42,30 +106,26 @@ The room server in a work folder offers only `room_state`, `wireframe_check`, `w
 
 A done-when names the tool, the field and the number. "Looks right" is not one.
 
-## The record files' shapes
+## 7. An intake, done right
 
-| File | Header and shape (from its template) |
-|---|---|
-| `pm/requirements.md` | Product, HLR verbatim in the PO's words, date. Table `id / kind / MUST, ASSUMED, OPEN / text with number and unit / source`. The PO's questions with defaults |
-| `pm/plan.md` | Lead and why. Pins: WireFrameEDA project path, WFS design and revision, exchange folder. Table `id / owner / REQs / gist / done-when / depends / cap / state`. States: `planned`, `sent`, `checking`, `rework n`, `done`, `blocked`, `waiting PO`. The budget |
-| `pm/journal.md` | One line per event, newest last: `time / kind / WP / detail / source`. Kinds: `po` (the PO's words verbatim), `dispatch`, `report`, `check`, `link`, `decision`, `escalation` |
-| `pm/reports/<NN>.md` | Summary, REQ table with state and source, what changed per app, decisions waiting, spent, not checked, next step |
-| `pm/meeting-request-<NN>.md` | Items (id, question, REQ ids, both sides' numbers with sources), pins, why it needs the room, what the project waits for |
+An invented product: a touch night light, USB-C charged. The HLR: "A night light you tap to turn on, charged over USB-C." The message to the PO (in the PO's language) has two parts.
 
-## What the PM may write
+**The table.** Every point with a sensible default is an `ASSUMED` line. The PO changes a line by naming its id.
 
-Files under `pm/**`, WireFrameEDA's brief (`write_brief {requirement}`, from the approved REQs, after G2), and the link moves a WP names (export, import, sync, lock). Nothing else: no schematic, board, model, setting or project. A meeting room's folder is not written from here.
+| id | state | EARS line |
+|---|---|---|
+| REQ-1 | MUST | When the top is tapped, the light shall switch between on and off. |
+| REQ-2 | ASSUMED | The light shall be warm white with 3 brightness steps. |
+| REQ-3 | ASSUMED | The light shall run from one Li-ion cell, charged at 5 V over USB-C at no more than 1 A. |
+| REQ-4 | ASSUMED | The light shall work indoors, 0 to 40 degC, dry. |
+| REQ-5 | ASSUMED | The light shall have no app and no radio. |
+| REQ-6 | OPEN, high | The light shall run for N hours per charge at the middle step. |
+| REQ-7 | OPEN, high | The light shall be at most N mm across. |
 
-## An intake, done right (an invented product: a touch night light, USB-C charged)
+**The questions.** At most five, each with a default and a one-line reason, the most design-changing first.
+1. How many, and what price per unit? Default: 5 prototypes, no unit target yet. Why: it sets the parts class.
+2. Size and look? Default: at most 90 mm across, round, white. Why: it fixes the case first.
+3. Hours of light per charge at the middle step? Default: 8 hours. Why: it sizes the cell.
+4. Where will it be sold? Default: Vietnam only, no radio, so no radio certificate. Why: it sets the standards.
 
-The HLR: "A night light you tap to turn on, charged over USB-C." The message to the PO (in the PO's language) has two parts:
-
-1. The table. Every point with a sensible default is an `ASSUMED` line the PO can change by naming it:
-   `REQ-1 MUST` tap on the top turns it on and off; `REQ-2 ASSUMED` warm white, 3 brightness steps; `REQ-3 ASSUMED` 1-cell Li-ion, charged over USB-C at 5 V, at most 1 A; `REQ-4 ASSUMED` indoor, 0 to 40 degC, dry; `REQ-5 ASSUMED` no app, no radio; `REQ-6 OPEN` run time per charge; `REQ-7 OPEN` size and look.
-2. The questions, at most six, each with a default, the most design-changing first:
-   1. How many, and the price per unit you aim for? (Default: 5 prototypes, no unit target yet.)
-   2. Size and look? (Default: at most 90 mm across, round, white.)
-   3. Hours of light per charge at the middle step? (Default: 8 hours.)
-   4. Where will it be sold? (Default: Vietnam only, no radio, so no radio certificate.)
-
-Four questions, seven lines. The PO answers the questions and changes any line by its id.
+Seven table lines, four questions. The PO answers "ok" to take every default, or names what changes.

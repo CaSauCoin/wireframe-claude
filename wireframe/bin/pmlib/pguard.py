@@ -17,7 +17,7 @@ WFS_LINK = re.compile(r"^(?:link_lock|link_unlock|wfs_sync_to_wfe|wfs_import_wfe
 WFS_READS = ("app_status", "version", "measure", "inspect_design", "wfs_check_clearance", "wfs_check_interference", "wfs_wfe_link_status")
 NOT_THE_PM = "the PM does not edit designs; send a work order (pm job new, then ask_penalty or run_command)"
 _WRITEISH = re.compile(r">|(?<![\w./-])(?:tee|cp|mv|rm|truncate|dd|ln|install|touch|python[0-9.]*|perl|ruby|node|awk)(?![\w-])|(?<![\w-])sed\b[^|;&\n]*\s-[A-Za-z]*i")
-_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|\.pending|jobs)(?![\w-])")
+_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|\.pending|jobs|pm/hlr|pm/gates)(?![\w-])")
 
 
 def _abs(path, cwd, root):
@@ -29,7 +29,7 @@ def _protected(real, root):
     pm = os.path.join(os.path.realpath(root), "pm")
     if real in (os.path.join(pm, "state.json"), os.path.join(pm, "ledger.jsonl")):
         return True
-    return any(real == os.path.join(pm, d) or real.startswith(os.path.join(pm, d) + os.sep) for d in ("jobs", ".pending"))
+    return any(real == os.path.join(pm, d) or real.startswith(os.path.join(pm, d) + os.sep) for d in ("jobs", ".pending", "hlr", "gates"))
 
 
 def _inside_pm(real, root):
@@ -79,7 +79,7 @@ def decide(ev, root, st):
     if name == "Bash":
         cmd = args.get("command")
         if isinstance(cmd, str) and _NAMES.search(cmd) and _WRITEISH.search(cmd):
-            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/jobs and pm/.pending; use the pm command")
+            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/jobs, pm/hlr, pm/gates and pm/.pending; use the pm command")
     # 2
     if st.get("guard") == "off":
         return None, None

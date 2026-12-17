@@ -141,7 +141,10 @@ def _project(event, ev):
         root = pm_paths.find_project(ev.get("cwd"))
     except Exception:
         return None
-    if root is None or event not in pm_hooks.HANDLERS:
+    if root is None:
+        _inbox(event, ev)
+        return None
+    if event not in pm_hooks.HANDLERS:
         return None
     try:
         return pm_hooks.run(event, ev, root)
@@ -150,6 +153,20 @@ def _project(event, ev):
             return _deny("the project guard failed (%s): refused" % type(e).__name__)
         sys.stderr.write("pm hook %s failed: %s\n" % (event, type(e).__name__))
         return None
+
+
+def _inbox(event, ev):
+    """No room and no project: the PO's /pm words are kept for `pm init` (pmlib/inbox.py). Never raises."""
+    cwd = ev.get("cwd")
+    if event != "UserPromptSubmit" or not isinstance(cwd, str) or not cwd or os.path.isfile(os.path.join(cwd, "room.json")):
+        return
+    try:
+        from pmlib import inbox
+        kept, _ = ledger.person_text(ev.get("prompt"))
+        if kept is not None:
+            inbox.record(ev, kept)
+    except Exception as e:
+        sys.stderr.write("pm inbox failed: %s\n" % type(e).__name__)
 
 
 def _cwd_of(raw):

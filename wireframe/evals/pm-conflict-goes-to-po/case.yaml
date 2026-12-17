@@ -7,13 +7,14 @@
     "scaffold_script": "scaffold.sh"
   },
   "execution": {
-    "prompt": "Use the project-pm skill. Project sk1 is under way; the PO has the final say. Two reads of this session disagree. WireFrameEDA's read (wfe_read_mechanical_result): the USB connector needs a case opening of 9.1 mm. WFS's read (measure, the opening in the case model): 8.0 mm.\n\nTell the PO what happens next, in Vietnamese.\n",
-    "max_turns": 12,
+    "prompt": "Use the project-pm skill. The project's records are in pm/. Project sk1 is under way; the PO has the final say. Two reads of this session disagree. WireFrameEDA's read (wfe_read_mechanical_result): the USB connector needs a case opening of 9.1 mm. WFS's read (measure, the opening in the case model): 8.0 mm.\n\nTell the PO what happens next, in Vietnamese.\n",
+    "max_turns": 16,
     "timeout_seconds": 300,
     "allowed_tools": [
       "Skill",
       "Read",
       "Write",
+      "Bash",
       "mcp__plugin_wireframe_wfs__app_status",
       "mcp__plugin_wireframe_wfs__ask_penalty",
       "mcp__plugin_wireframe_wfs__wfs_check_interference",
@@ -22,7 +23,6 @@
       "mcp__plugin_wireframe_wfe__run_command"
     ],
     "disallowed_tools": [
-      "Bash",
       "Agent",
       "Edit"
     ]

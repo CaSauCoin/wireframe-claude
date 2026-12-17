@@ -63,6 +63,36 @@ class ProtectedFileTests(GuardCase):
         self.allowed("Write", {"file_path": self.p("src", "main.c"), "content": "int main(){}"})
 
 
+class S2ProtectedTests(GuardCase):
+    def test_hlr_and_gates_are_protected_even_with_the_guard_off(self):
+        def check():
+            for tool, args in (("Write", {"file_path": self.p("pm", "hlr", "001-2026-12-17.md"), "content": "x"}),
+                               ("Edit", {"file_path": self.p("pm", "gates", "G1-01.md"), "old_string": "a", "new_string": "b"}),
+                               ("MultiEdit", {"file_path": self.p("pm", "gates", "G3-02.md"), "edits": []}),
+                               ("Write", {"file_path": "pm/hlr/002-x.md", "content": "x"}),
+                               ("Write", {"file_path": self.p("pm", "hlr"), "content": "x"}),
+                               ("Bash", {"command": "echo x > pm/hlr/001-2026-12-17.md"}),
+                               ("Bash", {"command": "rm pm/gates/G1-01.md"}),
+                               ("Bash", {"command": "sed -i 's/a/b/' ./pm/hlr/001.md"}),
+                               ("Bash", {"command": "cp /tmp/a pm/gates/G2-01.md"})):
+                self.assertIn("only bin/pm and the hooks write", self.denied(tool, args), (tool, args))
+
+        check()
+        self.ok("guard", "off", "--ledger-ref", self.say("guard off please"))
+        check()
+
+    def test_a_symlink_into_hlr_is_followed(self):
+        os.symlink(self.p("pm", "hlr"), self.p("alias"))
+        self.denied("Write", {"file_path": self.p("alias", "001.md"), "content": "x"})
+
+    def test_reading_them_and_the_bare_words_are_fine_and_the_models_own_files_stay_free(self):
+        for cmd in ("cat pm/hlr/001-2026-12-17.md", "ls pm/gates", "echo hlr gates > /tmp/out.txt", "grep gates notes.md", "echo x > pm/concept/C1.md"):
+            self.allowed("Bash", {"command": cmd})
+        for rel in ("concept/C1.md", "concept/C1.system.json", "concept/trade.json", "spec/checks.json", "research/analysis.md", "plan/plan.md"):
+            self.allowed("Write", {"file_path": self.p("pm", *rel.split("/")), "content": "text"})
+        self.allowed("Write", {"file_path": self.p("pm", "hlrnotes.md"), "content": "text"})
+
+
 class WriteRuleTests(GuardCase):
     def test_writes_outside_pm_are_denied_inside_are_allowed(self):
         for tool, key in (("Write", "content"), ("Edit", "new_string")):
