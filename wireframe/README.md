@@ -163,4 +163,4 @@ The room folder keeps its working state under `meetings/<meeting_id>/` (prompts,
 
 ## Licence
 
-All rights reserved: see `LICENSE`. The source is published for transparency and for personal use with WireFrameShape and WireFrameEDA.
+MIT: see `LICENSE`. The licence covers this plugin's source; it grants no right to the names WireFrame, WireFrameEDA, WireFrameShape or Penalty, and WireFrameEDA and WireFrameShape keep their own terms.

@@ -35,7 +35,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_the_licence_is_in_both_places(self):
         for d in (common.REPO_ROOT, common.PLUGIN):
-            self.assertIn("Copyright (c) 2026 CaSauCoin. All rights reserved.", open(os.path.join(d, "LICENSE"), encoding="utf-8").read())
+            self.assertIn("MIT License\n\nCopyright (c) 2026 CaSauCoin", open(os.path.join(d, "LICENSE"), encoding="utf-8").read())
 
 
 if __name__ == "__main__":
