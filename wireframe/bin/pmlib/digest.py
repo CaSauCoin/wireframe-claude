@@ -42,7 +42,7 @@ def estimate_lines(root, st, doc, err=None):
     """[estimate line, money line or nothing]: what the plan expects, and what has been spent when prices are set."""
     if err:
         return ["estimate: unreadable (pm estimate show)"]
-    members = [w for w in st["wps"] if w["member"] in estimate.MEMBERS]
+    members = [w for w in st["wps"] if w["member"] in estimate.estimable()]
     if doc is None or not doc.get("wps"):
         return ["estimate: none"]
     c = estimate.card(st, doc)

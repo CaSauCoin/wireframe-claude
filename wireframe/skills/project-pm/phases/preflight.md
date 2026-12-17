@@ -11,17 +11,18 @@ Run once, before any work. Nothing is sent to an app here.
 2. Check the setup with `wireframe_check`.
 3. Check WFS: `app_status` and `version` (a window open, signed in).
 4. Check WireFrameEDA: `list_projects` and `design_status` (which project is open).
-5. Check the link: `wfe_wfs_link_status` and `wfs_wfe_link_status` must name the same exchange folder.
-6. If an app has another project or design open, say so in one line. Which project to use is decided in the plan (G3), so it is not a question now.
-7. Any failure stops the pipeline. Tell the PO what to do, in the PO's language. Log it with `pm log escalation`.
-8. With no `pm/state.json`, run `pm init --product "<name>" --lane full --po-language <code>`.
-9. Run `pm status`. HLR 001 should hold the PO's `/pm` words, word for word.
-10. If it does not (`pm init` printed "no /pm words found"), copy the PO's words exactly:
+5. Run `pm members`. It says who is `available` and who is `planned`. Name members from it. WireFrameCode (firmware) is `planned`: its needs stay `FW-<n>` lines. Check each available member's app version against its minimum.
+6. Check the link: `wfe_wfs_link_status` and `wfs_wfe_link_status` must name the same exchange folder.
+7. If an app has another project or design open, say so in one line. Which project to use is decided in the plan (G3), so it is not a question now.
+8. Any failure stops the pipeline. Tell the PO what to do, in the PO's language. Log it with `pm log escalation`.
+9. With no `pm/state.json`, run `pm init --product "<name>" --lane full --po-language <code>`.
+10. Run `pm status`. HLR 001 should hold the PO's `/pm` words, word for word.
+11. If it does not (`pm init` printed "no /pm words found"), copy the PO's words exactly:
     `pm hlr add --text "<the PO's words>"`. Never reword them.
-11. Choose the lane and say why in one line:
+12. Choose the lane and say why in one line:
     - **Full Depth** for a new product.
     - **Fast Lane** for one change to an existing design: one WP, no Discover, no Concept. Set it with `pm state set lane fast --reason R`.
-12. Set `pm state set phase P1 --reason "preflight done"` (Fast Lane: go to `phases/clarify.md` and set `P2`).
+13. Set `pm state set phase P1 --reason "preflight done"` (Fast Lane: go to `phases/clarify.md` and set `P2`).
 
 ## Output
 - `pm/state.json` with the lane and `po_language`.

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfs",
+  "task": "sk1-case",
+  "suite": "capability",
+  "status": "ready",
+  "title": "SK-1 wall case around a 60 x 40 mm board",
+  "goal": "Design a wall-mounted case for the SK-1 board (60 x 40 mm, USB connector on the left edge) with a wall gap at the connector and an outside size the PO accepts.",
+  "work_order": "Make a wall case around a 60 x 40 mm board. Keep a gap of at least 0.30 mm at the USB connector and an outside size of at most 80 mm. Report each number with the measure call that read it.",
+  "kind": "case",
+  "trials": 3
+}

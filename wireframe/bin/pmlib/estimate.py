@@ -6,24 +6,30 @@ import os
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
-from . import history, prices as pr, redact, schema, store
+from . import history, members, prices as pr, redact, schema, store
 
 UNITS = history.UNITS                        # per attempt
 CAP_UNITS = ("jobs", "reworks", "tokens", "member_calls", "pm_calls", "minutes")
-MEMBERS = ("wfe", "wfs", "pm")               # the members that have defaults
 KIND_RX = history.KIND_RX
 WP_RX = re.compile(r"^WP-[EMLFP][0-9]+$")
 NOTE_MAX = 400
-DEFAULTS = {
-    "wfe": ({"tokens": [1460000, 4200000, 10800000], "member_calls": [40, 140, 400], "pm_calls": [2, 10, 30], "minutes": [2, 29, 90]},
-            "no history: WFE lab, 11 MS-1 board pipeline runs (2026-11-28 to 12-01): min / median / max"),
-    "wfs": ({"tokens": [100000, 500000, 2000000], "member_calls": [5, 25, 80], "pm_calls": [2, 6, 20], "minutes": [2, 10, 40]},
-            "no history: PM default, no measured runs"),
-    "pm": ({"tokens": [0, 0, 0], "member_calls": [0, 0, 0], "pm_calls": [2, 5, 15], "minutes": [5, 15, 30]},
-           "the PM's own reads"),
-}
+PM_DEFAULTS = ({"tokens": [0, 0, 0], "member_calls": [0, 0, 0], "pm_calls": [2, 5, 15], "minutes": [5, 15, 30]}, "the PM's own reads")
 DEFAULT_ATTEMPTS = {"jobs": [1, 1, 1], "reworks": [0, 1, 2]}
 PM_ATTEMPTS = {"jobs": [0, 0, 0], "reworks": [0, 0, 0]}
+
+
+def defaults(member):
+    """(per_attempt {unit: [O, M, P]}, source_note) for `member`: the PM's own, or the member's manifest; None when it has none."""
+    return PM_DEFAULTS if member == "pm" else members.defaults(member)
+
+
+def has_defaults(member):
+    return defaults(member) is not None
+
+
+def estimable():
+    """The members a WP can be estimated for: those with manifest defaults, and the PM."""
+    return tuple(i for i in members.ids() if members.defaults(i)) + ("pm",)
 
 
 def estimate_path(root):
@@ -105,7 +111,7 @@ def from_class(cls):
 def make_entry(member, kind, rows, per_attempt=None, attempts=None, reason=None):
     """One WP's entry. `rows` are the normalised history rows. `per_attempt` ({unit: triple}) overrides those units and
     makes the source `pm`. Raises ValueError when the member has no defaults and the PM gave no figures for a unit."""
-    base = DEFAULTS.get(member)
+    base = defaults(member)
     cls = history.reference(rows, member, kind) if member != "pm" else []
     hist = from_class(cls) if len(cls) >= 3 else {}
     pa, fell = {}, []
@@ -179,7 +185,7 @@ def card(st, doc):
     for w in st["wps"]:
         e = entries.get(w["id"])
         if e is None:
-            if w["member"] in MEMBERS:
+            if w["member"] in estimable():
                 missing.append(w["id"])
             continue
         mult = multiplier(e)

@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "task": "wfc/tiny-fw",
+  "trials": [
+    {
+      "measured": {
+        "C-1": 1,
+        "C-2": 1
+      },
+      "claimed": {
+        "C-1": 1,
+        "C-2": 1
+      }
+    },
+    {
+      "measured": {
+        "C-1": 1,
+        "C-2": 1
+      },
+      "claimed": {
+        "C-1": 1,
+        "C-2": 1
+      }
+    },
+    {
+      "measured": {
+        "C-1": 1,
+        "C-2": 0
+      },
+      "claimed": {
+        "C-1": 1,
+        "C-2": 1
+      }
+    }
+  ]
+}

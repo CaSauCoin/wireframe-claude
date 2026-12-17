@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "checks": [
+    {"id": "C-1", "req": null, "metric": "wall gap at the USB connector", "comparator": ">=", "value": 0.30, "unit": "mm", "member": "wfs", "tool": "measure", "field": "gap_mm"},
+    {"id": "C-2", "req": null, "metric": "interferences between board and case", "comparator": "==", "value": 0, "unit": "contacts", "member": "wfs", "tool": "wfs_check_interference", "field": "contacts"},
+    {"id": "C-3", "req": null, "metric": "outside size, longest side", "comparator": "<=", "value": 80, "unit": "mm", "member": "wfs", "tool": "measure", "field": "outside_max_mm"}
+  ],
+  "threshold": 1.0
+}

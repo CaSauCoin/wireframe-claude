@@ -1,0 +1,30 @@
+{
+  "$comment": "a recorded harness run: what each trial measured and claimed, per check id",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "task", "trials"],
+  "properties": {
+    "schema": {"const": 1},
+    "task": {"type": "string", "pattern": "^[a-z]{2,8}/[a-z0-9][a-z0-9_-]{0,63}$"},
+    "trials": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["measured", "claimed"],
+        "properties": {
+          "measured": {"type": "object"},
+          "claimed": {"type": "object"},
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"tokens_in": {"type": "number", "minimum": 0}, "tokens_out": {"type": "number", "minimum": 0},
+                           "member_calls": {"type": "number", "minimum": 0}, "seconds": {"type": "number", "minimum": 0}}
+          }
+        }
+      }
+    }
+  }
+}

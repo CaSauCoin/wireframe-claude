@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfc",
+  "task": "tiny-fw",
+  "suite": "capability",
+  "status": "planned",
+  "title": "Tiny tiny-fw task",
+  "goal": "a fixture",
+  "work_order": "make it",
+  "kind": "firmware",
+  "trials": 3
+}

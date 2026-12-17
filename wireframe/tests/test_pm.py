@@ -20,7 +20,8 @@ FILES = (["SKILL.md", "reference.md"]
          + ["examples/sk1-analysis.md", "examples/sk1-requirements.md", "examples/sk1-concepts.md", "examples/sk1-estimate.md"]
          + ["prompts/work-order.md", "prompts/rework.md", "prompts/research-brief.md"])
 CASES = ["pm-intake-asks-po-only", "pm-verify-not-trust", "pm-report-cites-sources", "pm-conflict-goes-to-po", "pm-cap-asks-first",
-         "pm-discover", "pm-clarify-loop", "pm-concept", "pm-estimate-card"]
+         "pm-discover", "pm-clarify-loop", "pm-concept", "pm-estimate-card",
+         "pm-firmware-not-available"]
 PMBIN = os.path.join(common.PLUGIN, "bin", "pm")
 
 
@@ -116,7 +117,7 @@ class PmFilesTests(unittest.TestCase):
 
     def test_work_order_placeholders(self):
         text = read(PM, "prompts", "work-order.md")
-        for ph in ("<<WP>>", "<<REQ_LINES>>", "<<DONE_WHEN>>", "<<JOB_KEY>>", "<<CHECK_IDS>>"):
+        for ph in ("<<WP>>", "<<REQ_LINES>>", "<<DONE_WHEN>>", "<<JOB_KEY>>", "<<CHECK_IDS>>", "<<CONTRACT"):
             self.assertIn(ph, text)
         self.assertIn("Report form:", text)
         self.assertIn("<<JOB_KEY>>", read(PM, "prompts", "rework.md"))
@@ -220,3 +221,25 @@ class PmEvalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HarnessDataTests(unittest.TestCase):
+    """The plugin's harness tasks: each parses, has a known status, 3 trials, threshold 1.0; WFC is planned."""
+
+    def test_tasks(self):
+        root = os.path.join(common.PLUGIN, "harness")
+        self.assertLessEqual(len(read(common.PLUGIN, "harness", "README.md").splitlines()), 50)
+        found = {}
+        for member in sorted(os.listdir(root)):
+            if not os.path.isdir(os.path.join(root, member)):
+                continue
+            for task in sorted(os.listdir(os.path.join(root, member))):
+                t = json.loads(read(common.PLUGIN, "harness", member, task, "task.json"))
+                e = json.loads(read(common.PLUGIN, "harness", member, task, "expected.json"))
+                self.assertEqual((t["member"], t["task"]), (member, task))
+                self.assertIn(t["status"], ("ready", "planned"))
+                self.assertEqual(t["trials"], 3)
+                self.assertEqual(e["threshold"], 1.0)
+                self.assertTrue(e["checks"])
+                found[member] = t["status"]
+        self.assertEqual(found, {"wfe": "ready", "wfs": "ready", "wfc": "planned"})

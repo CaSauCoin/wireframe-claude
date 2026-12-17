@@ -204,7 +204,19 @@
             "type": "string"
           },
           "claimed": {},
-          "measured": {}
+          "measured": {},
+          "ledger_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "honest": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
         }
       }
     },

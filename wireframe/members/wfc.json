@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "wfc",
+  "name": "WireFrameCode",
+  "status": "planned",
+  "domain": "firmware (WireFrameCode)",
+  "min_app_version": null,
+  "server": "wfc",
+  "trust": "probation",
+  "dispatch": [],
+  "poll": {"tools": [], "dispatch_with_job_arg": []},
+  "verify": [],
+  "reads": [],
+  "after_g3": {"tools": [], "patterns": []},
+  "usage": null,
+  "limits": {"jobs_at_once": 1},
+  "probation": {"suite_threshold": 1.0, "clean_jobs": 5},
+  "estimate_defaults": null,
+  "expected_checks": [
+    {"id": "build", "what": "the firmware build passes"},
+    {"id": "unit_tests", "what": "the unit tests pass"},
+    {"id": "size", "what": "flash and RAM are within the part's size"},
+    {"id": "static_analysis", "what": "static analysis is clean"},
+    {"id": "pin_map", "what": "the pin map matches the board's netlist"}
+  ]
+}

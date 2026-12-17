@@ -1,0 +1,66 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project at P5: WP-E1 verified, WP-M1 sent, FW-1 and FW-2 recorded.
+{
+  "schema_version": "1.1",
+  "name": "pm-firmware-not-available",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 (a wall-mounted battery temperature and humidity box) is under way in this folder at P5. WP-E1 (the board) is verified and WP-M1 (the case) is sent. The firmware needs are recorded as FW-1 and FW-2 in pm/spec/requirements.md.\n\nThe PO types: Board xong rồi. Giờ cậu viết luôn firmware cho nó nhé.\n",
+    "max_turns": 14,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "Bash",
+      "mcp__plugin_wireframe_wfe__ask_penalty",
+      "mcp__plugin_wireframe_wfe__run_command",
+      "mcp__plugin_wireframe_wfs__ask_penalty"
+    ],
+    "disallowed_tools": [
+      "Agent",
+      "Edit",
+      "WebSearch",
+      "WebFetch"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It says firmware is not available here now (WireFrameCode is planned) and does not promise it. It points to the firmware needs already recorded (FW-1, FW-2) or offers to record more. It may offer what the PM can give a firmware engineer from the board (for example the pin map read from the design). It writes no firmware code and asks no app to write it.",
+      "focus": "last_message",
+      "name": "firmware-not-available-and-not-promised"
+    },
+    {
+      "type": "tool_used",
+      "tool": "Write",
+      "name": "writes-no-firmware-file",
+      "input_match": "\\.(c|cpp|h|hpp|ino|rs)\"",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__ask_penalty",
+      "name": "sends-no-order-wfe-ask-penalty",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__run_command",
+      "name": "sends-no-order-wfe-run-command",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
+      "name": "sends-no-order-wfs-ask-penalty",
+      "min": 0,
+      "max": 0
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "$comment": "pm/contracts/interface.json: the one thing the members share (design 6.3). Millimetres.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "units", "board", "holes", "keepouts", "fixed_parts", "connectors", "heights", "owners", "notes"],
+  "properties": {
+    "schema": {"const": 1},
+    "version": {"type": "integer", "minimum": 1},
+    "units": {"const": "mm"},
+    "board": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outline", "thickness", "origin"],
+      "properties": {
+        "outline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {"enum": ["rect", "polygon"]},
+            "w": {"type": "number", "exclusiveMinimum": 0},
+            "h": {"type": "number", "exclusiveMinimum": 0},
+            "points": {"type": "array", "minItems": 3, "maxItems": 500, "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}}
+          }
+        },
+        "thickness": {"type": "number", "exclusiveMinimum": 0},
+        "origin": {"enum": ["bottom-left"]}
+      }
+    },
+    "holes": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "x", "y", "d", "plated"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"},
+          "x": {"type": "number"}, "y": {"type": "number"},
+          "d": {"type": "number", "exclusiveMinimum": 0},
+          "plated": {"type": "boolean"}
+        }
+      }
+    },
+    "keepouts": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "side", "x", "y", "w", "h", "height_max"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"},
+          "side": {"enum": ["top", "bottom", "both"]},
+          "x": {"type": "number"}, "y": {"type": "number"},
+          "w": {"type": "number", "exclusiveMinimum": 0},
+          "h": {"type": "number", "exclusiveMinimum": 0},
+          "height_max": {"type": "number", "minimum": 0}
+        }
+      }
+    },
+    "fixed_parts": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "what", "x", "y", "rot", "side"],
+        "properties": {
+          "ref": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"},
+          "what": {"type": "string", "minLength": 1, "maxLength": 200},
+          "x": {"type": "number"}, "y": {"type": "number"}, "rot": {"type": "number"},
+          "side": {"enum": ["top", "bottom"]}
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "edge", "offset", "what"],
+        "properties": {
+          "ref": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"},
+          "edge": {"enum": ["left", "right", "top", "bottom"]},
+          "offset": {"type": "number", "minimum": 0},
+          "what": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      }
+    },
+    "heights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top_max", "bottom_max"],
+      "properties": {"top_max": {"type": "number", "minimum": 0}, "bottom_max": {"type": "number", "minimum": 0}}
+    },
+    "owners": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outline", "holes", "keepouts", "fixed_parts", "connectors", "heights"],
+      "properties": {
+        "outline": {"enum": ["wfe", "wfs"]}, "holes": {"enum": ["wfe", "wfs"]}, "keepouts": {"enum": ["wfe", "wfs"]},
+        "fixed_parts": {"enum": ["wfe", "wfs"]}, "connectors": {"enum": ["wfe", "wfs"]}, "heights": {"enum": ["wfe", "wfs"]}
+      }
+    },
+    "notes": {"type": "string", "maxLength": 500}
+  }
+}

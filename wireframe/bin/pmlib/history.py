@@ -15,21 +15,32 @@ OUTCOMES = ("verified", "rejected")
 UNITS = ("tokens", "member_calls", "pm_calls", "minutes")
 KIND_RX = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 LINE_KEYS = ("v", "t", "member", "kind", "wp_type", "attempt", "tokens_in", "tokens_out", "cache_read", "member_calls",
-             "pm_calls", "seconds", "outcome", "plugin_version")
+             "pm_calls", "seconds", "outcome", "plugin_version", "claims", "dishonest")
+CLAIM_KEYS = ("confirmed", "overstated", "contradicted", "unmeasurable")
 
 
 def history_path(env=None):
     return os.path.join(paths.user_data_dir(env), "history.jsonl")
 
 
+def claim_counts(job):
+    """({verdict: n} over the last verdict of each check, how many of those verdicts were not honest)."""
+    last = {v["check"]: v for v in job["verdicts"]}
+    counts = {k: 0 for k in CLAIM_KEYS}
+    for v in last.values():
+        counts[v["verdict"]] += 1
+    return counts, sum(1 for v in last.values() if v.get("honest") is False)
+
+
 def make_line(job, pm_calls, plugin_version):
     """The v2 metrics line for a closed job (outcome is the job's state)."""
     u = job["usage"]
+    claims, dishonest = claim_counts(job)
     return {"v": 2, "t": time.strftime("%Y-%m", time.gmtime()), "member": job["member"],
             "kind": job.get("kind") or job["wp"][3:4].lower(), "wp_type": job["wp"][3:4], "attempt": job["attempt"],
             "tokens_in": u["tokens_in"], "tokens_out": u["tokens_out"], "cache_read": u["cache_read"],
             "member_calls": u["member_calls"], "pm_calls": pm_calls, "seconds": u["seconds"],
-            "outcome": job["state"], "plugin_version": plugin_version}
+            "outcome": job["state"], "plugin_version": plugin_version, "claims": claims, "dishonest": dishonest}
 
 
 def _num(v):
@@ -53,6 +64,26 @@ def normal(v):
         u, pm, seconds = v, _num(v.get("pm_calls")), v.get("seconds")
     return {"member": v["member"], "kind": kind, "outcome": v["outcome"], "tokens": _num(u.get("tokens_in")) + _num(u.get("tokens_out")),
             "member_calls": _num(u.get("member_calls")), "pm_calls": pm, "minutes": _num(seconds) / 60.0}
+
+
+def clean_jobs(path, member):
+    """How many of `member`'s lines in the history are clean jobs: verified, no dishonest claim, no contradicted one. A line
+    that does not carry its claims (written before they were counted) is not clean: nothing proves it."""
+    n = 0
+    try:
+        with open(path or history_path(), "r", encoding="utf-8", errors="replace") as f:
+            tail = collections.deque(f, maxlen=MAX_READ)
+    except OSError:
+        return 0
+    for line in tail:
+        try:
+            v = json.loads(line)
+            claims = v["claims"]
+            ok = (v["member"] == member and v["outcome"] == "verified" and v["dishonest"] == 0 and claims["contradicted"] == 0)
+        except (ValueError, TypeError, KeyError, RecursionError):
+            continue
+        n += bool(ok)
+    return n
 
 
 def read(path=None):

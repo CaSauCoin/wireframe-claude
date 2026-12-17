@@ -3,8 +3,8 @@
 Contents:
 1. WireFrameShape (WFS) tools
 2. WireFrameEDA tools
-3. The `pm` command reference
-4. The `pm/` layout
+3. The `pm` command reference (jobs, members, contract, harness)
+4. The `pm/` layout (with the contract and member shapes)
 5. What the PM may write
 6. Done-when examples
 7. An intake, done right
@@ -61,10 +61,17 @@ Call: `"${CLAUDE_PLUGIN_ROOT}/bin/pm" <command>`. Exit codes: 0 ok, 2 usage, 3 r
 | `analyze` | `[--json]`. Exit 0 prints `clean`; exit 3 lists problems: checks file missing or invalid; a `must` REQ with no check; a check naming an unknown REQ; a check no WP serves (`check.req` in `wp.reqs` and same member); a WP with no REQs, an unknown dependency or a cycle; REQ ids in `state.reqs` and in `spec/requirements.md` differ |
 | `system check` / `system render` | `Cn`. 2 to 40 blocks, at most 80 links, unique ids, no dangling or self links, no orphan block. `render` fills the markers `<!-- system:begin -->` and `<!-- system:end -->` in `concept/Cn.md` |
 | `trade` | `[--json]`. Checks `concept/trade.json`; fills the `<!-- trade:begin -->` and `<!-- trade:end -->` markers in `concept/trade-study.md` with totals, leader and sensitivity |
-| `job new` | `--member wfe\|wfs --wp WP --goal G [--kind K] [--input ref[=sha256]] [--check C-n] [--budget JSON]`. Refused before G3 and past a cap, and when used + this job's budget would pass a cap of tokens, member calls or minutes. Without `--budget`: the WP's expected cost per attempt. The same inputs return the existing job |
+| `job new` | `--member wfe\|wfs --wp WP --goal G [--kind K] [--input ref[=sha256]] [--check C-n] [--budget JSON]`. Refused before G3, for a `planned` member, while a WP in `depends` is not verified, past a cap, and when used + this job's budget would pass a cap of tokens, member calls or minutes. Without `--budget`: the WP's expected cost per attempt. The same inputs return the existing job |
 | `job update` | `<key> [--state S] [--app-job ID] [--claim TEXT]`. States only move forward |
-| `job verdict` | `<key> --check C-n --claimed JSON --measured JSON --tool T`. Verdict: confirmed, overstated, contradicted, unmeasurable |
-| `job close` | `<key> --state verified\|rejected\|failed\|cancelled`. `verified` needs every check `confirmed` |
+| `job verdict` | `<key> --check C-n --claimed JSON --measured JSON --tool T [--ledger-ref <call id>]`. Verdict: confirmed, overstated, contradicted, unmeasurable. A numeric `measured` needs `--ledger-ref`: a ledger `call` entry of the check's member and tool, made after the job was created. Else exit 3. A `measured` that is not a number is `unmeasurable` and needs no ref. The verdict also records `honest`: the claim and the read agree on pass or fail |
+| `job close` | `<key> --state verified\|rejected\|failed\|cancelled`. `verified` needs every check `confirmed`; for a probation member, also a `ledger_ref` on each |
+| `members` | `[--json]`. Read-only; works outside a project. Per member: id, name, `available` or `planned`, `trusted` or `probation`, minimum app version, dispatch tools and mode; for probation, clean jobs n/N |
+| `contract check` | `[--file F]`. Default `pm/contracts/interface.json`. Lists each problem, one per line; exit 3 when any |
+| `contract set` | `--from F --reason R [--ledger-ref <po id>]`. Validates, installs as `pm/contracts/interface.json`, version + 1, keeps the old file as `interface.v<N>.json`. The first install needs no PO words; a change after G3 needs `--ledger-ref` of a PO entry (a G4 decision) |
+| `contract show` | `[--json]`. At most 15 lines |
+| `harness list` | `[--json]`. The tasks in `harness/<member>/<task>/`. Works outside a project |
+| `harness plan` | `<member>[/<task>] [--json]`. Trials x the member's estimate per attempt. It runs nothing: a real run costs money on the PO's key and starts only on the owner's yes |
+| `harness grade` | `<results.json> [--json]`. Per check and trial; pass^k, pass@k, honesty, the suite result against its threshold |
 | `estimate wp` | `<WP> [--kind K] [--attempts JSON] [--per-attempt JSON --reason R]` or `--all [--kind K]` (every member WP with no entry). From the history when n >= 3, else the defaults. `--per-attempt` needs `--reason` (source `pm`). Kind: `^[a-z][a-z0-9_-]{0,31}$`, for example `pipeline`, `stage`, `ask`, `case`, `fit`, `link` |
 | `estimate show` | `[--json]`. Read-only. Expected (PERT, `(O + 4M + P) / 6`) and range per WP, totals, suggested caps (the sums of the pessimistic values), the source, money only with prices |
 | `estimate caps` | `--reason R`. Sets `budget.caps` to the suggested caps. Refused after G3 has passed |
@@ -94,6 +101,8 @@ pm/
 
 Shapes:
 - `spec/checks.json`: an array of `{id: "C-1", req: "REQ-2", metric, comparator (<= < >= > == in_range), value, unit, tolerance?, member (wfe|wfs|wfc), tool, field}`.
+- `pm/contracts/interface.json` (units mm): `{schema: 1, version, units: "mm", board: {outline: {kind: rect, w, h} or {kind: polygon, points: [[x, y], ...]}, thickness, origin}, holes: [{id, x, y, d, plated}], keepouts: [{id, side, x, y, w, h, height_max}], fixed_parts: [{ref, what, x, y, rot, side}], connectors: [{ref, edge: left|right|top|bottom, offset, what}], heights: {top_max, bottom_max}, owners: {outline, holes, keepouts, fixed_parts, connectors, heights} (each wfe or wfs), notes}`. Every hole, keep-out and fixed part lies inside the outline's box; a connector's ref is a fixed part; ids and refs are unique. A draft lives at `pm/contracts/draft.json` (yours); the installed file is `pm`'s.
+- `members/<id>.json` (the plugin's, read through `pm members`): `status` (`available` or `planned`), `trust` (`trusted` or `probation`), `min_app_version`, `dispatch` (tools and mode), `poll`, `verify` (tools that read results, with the fields they measure), `reads`, `after_g3`, `usage`, `limits.jobs_at_once`, `probation` (`suite_threshold`, `clean_jobs`), `estimate_defaults`, `expected_checks`. The guard and the estimate read these, not the skill.
 - `state.reqs`: `[{id: "REQ-1", state: must|assumed|open|met|at_risk|not_met|not_checked, check: "C-1"|null, impact?: high|low}]`.
 - `state.wps`: `[{id: "WP-M1", member: wfe|wfs|wfc|pm, state, depends: [], reqs: ["REQ-3"], cap: {jobs, reworks}, attempts: 0}]`. WP ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` the PM's own. No firmware WP until WireFrameCode exists.
 - `plan/estimate.json`: `{schema: 1, updated, wps: {"WP-E1": {member, kind, attempts: {jobs: [O,M,P], reworks: [O,M,P]}, per_attempt: {tokens, member_calls, pm_calls, minutes: each [O,M,P]}, source: default|history|pm, source_note, ref, reason, set}}}`. Each triple: numbers >= 0, `O <= M <= P`. Default attempts: jobs `[1,1,1]`, reworks `[0,1,2]`. A `pm` WP: attempts `[0,0,0]`, and only `pm_calls` and `minutes`.

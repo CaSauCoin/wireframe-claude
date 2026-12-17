@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfe",
+  "task": "strict",
+  "suite": "capability",
+  "status": "ready",
+  "title": "Tiny strict task",
+  "goal": "a fixture",
+  "work_order": "make it",
+  "kind": "pipeline",
+  "trials": 3
+}

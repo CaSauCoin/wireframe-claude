@@ -6,10 +6,9 @@ import time
 
 from roomlib import guard, ledger as rl
 
-from . import digest, jobs, pguard, redact, store, usage
+from . import digest, jobs, members, pguard, redact, store, usage
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
-DISPATCH_WFE = ("ask_penalty", "run_command")
 CLAIM_MAX = 4000
 
 
@@ -29,7 +28,7 @@ def _mark(root, tool_use_id):
 def _member_tool(name):
     """True for a WireFrameEDA or WireFrameShape tool: the only calls whose PostToolUse (hooks.json's matcher) takes the mark back."""
     plugin, server, _ = guard.parse_tool(name if isinstance(name, str) else "")
-    return plugin == guard.PLUGIN and server in ("wfe", "wfs")
+    return plugin == guard.PLUGIN and server in members.available()
 
 
 def _sweep_marks(root, now):
@@ -124,7 +123,7 @@ def _apply(job, u, seconds):
 
 def post_tool_use(ev, root):
     plugin, server, tool = guard.parse_tool(ev.get("tool_name") if isinstance(ev.get("tool_name"), str) else "")
-    if plugin != guard.PLUGIN or server not in ("wfe", "wfs"):
+    if plugin != guard.PLUGIN or server not in members.available():
         return None
     args = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     u = usage.extract(ev.get("tool_response"))
@@ -132,8 +131,8 @@ def post_tool_use(ev, root):
     if seconds is None:
         seconds = u["app_seconds"]
     has_job = args.get("job") is not None
-    dispatch = (tool in DISPATCH_WFE if server == "wfe" else tool == "ask_penalty") and not has_job
-    poll = tool in pguard.POLLS or (tool == "ask_penalty" and has_job)
+    dispatch = members.is_dispatch(server, tool) and not has_job
+    poll = members.is_poll(server, tool, args)
     with store.lock(root):
         job_key = None
         try:

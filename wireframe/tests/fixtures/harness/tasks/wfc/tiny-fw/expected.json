@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "C-1",
+      "req": null,
+      "metric": "build passes",
+      "comparator": "==",
+      "value": 1,
+      "unit": "bool",
+      "member": "wfc",
+      "tool": null,
+      "field": null
+    },
+    {
+      "id": "C-2",
+      "req": null,
+      "metric": "pin map matches",
+      "comparator": "==",
+      "value": 1,
+      "unit": "bool",
+      "member": "wfc",
+      "tool": null,
+      "field": null
+    }
+  ],
+  "threshold": 1.0
+}

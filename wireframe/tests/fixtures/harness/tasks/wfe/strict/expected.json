@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "checks": [
+    {
+      "id": "C-1",
+      "req": null,
+      "metric": "unconnected pins",
+      "comparator": "<=",
+      "value": 0,
+      "unit": "pins",
+      "member": "wfe",
+      "tool": "pipeline_status",
+      "field": "gates.netlist.unconnected_pins",
+      "tolerance": 0
+    },
+    {
+      "id": "C-2",
+      "req": null,
+      "metric": "board width",
+      "comparator": "<=",
+      "value": 60,
+      "unit": "mm",
+      "member": "wfe",
+      "tool": "read_design",
+      "field": "board.outline.w",
+      "tolerance": 1
+    }
+  ],
+  "threshold": 1.0
+}

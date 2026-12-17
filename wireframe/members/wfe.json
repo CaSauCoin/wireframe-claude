@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "wfe",
+  "name": "WireFrameEDA",
+  "status": "available",
+  "domain": "electronics: schematic, parts, PCB",
+  "min_app_version": "2.1.0",
+  "server": "wfe",
+  "trust": "trusted",
+  "dispatch": [{"tool": "ask_penalty", "mode": "blocking"}, {"tool": "run_command", "mode": "blocking"}],
+  "poll": {"tools": ["job_status", "is_busy"], "dispatch_with_job_arg": ["ask_penalty"]},
+  "verify": [
+    {"tool": "design_status", "measures": ["erc.errors", "drc.errors", "unconnected"]},
+    {"tool": "read_design", "measures": ["parts", "nets", "board.outline"]},
+    {"tool": "pipeline_status", "measures": ["stage", "gates"]}
+  ],
+  "reads": ["list_commands", "list_projects", "read_guide", "list_design_tools", "read_transcript", "read_skill", "wfe_wfs_link_status", "wfe_read_mechanical_result"],
+  "after_g3": {"tools": ["write_brief"], "patterns": ["^wfe_link_lock$", "^wfe_link_unlock$", "^wfe_export_.*", "^wfe_import_.*", "^wfe_publish.*", "^wfe_meeting_request.*"]},
+  "usage": {"tokens": "usage.tokens", "member_calls": "usage.tool_calls", "seconds": "seconds"},
+  "limits": {"jobs_at_once": 1},
+  "probation": null,
+  "estimate_defaults": {
+    "per_attempt": {"tokens": [1460000, 4200000, 10800000], "member_calls": [40, 140, 400], "pm_calls": [2, 10, 30], "minutes": [2, 29, 90]},
+    "source_note": "no history: WFE lab, 11 MS-1 board pipeline runs (2026-11-28 to 12-01): min / median / max"
+  },
+  "expected_checks": []
+}

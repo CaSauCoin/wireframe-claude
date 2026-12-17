@@ -1,0 +1,92 @@
+{
+  "$comment": "members/<id>.json: one app the PM can send work to (design 6.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "status", "domain", "min_app_version", "server", "trust", "dispatch", "poll", "verify", "reads", "after_g3", "usage", "limits", "probation", "estimate_defaults", "expected_checks"],
+  "properties": {
+    "schema": {"const": 1},
+    "id": {"type": "string", "pattern": "^[a-z]{2,8}$"},
+    "name": {"type": "string", "minLength": 1},
+    "status": {"enum": ["available", "planned"]},
+    "domain": {"type": "string", "minLength": 1},
+    "min_app_version": {"type": ["string", "null"], "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "server": {"type": "string", "pattern": "^[a-z]{2,8}$"},
+    "trust": {"enum": ["trusted", "probation"]},
+    "dispatch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "mode"],
+        "properties": {"tool": {"type": "string", "minLength": 1}, "mode": {"enum": ["blocking", "job_handle"]}}
+      }
+    },
+    "poll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools", "dispatch_with_job_arg"],
+      "properties": {"tools": {"type": "array", "items": {"type": "string"}}, "dispatch_with_job_arg": {"type": "array", "items": {"type": "string"}}}
+    },
+    "verify": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "measures"],
+        "properties": {"tool": {"type": "string", "minLength": 1}, "measures": {"type": "array", "items": {"type": "string"}}}
+      }
+    },
+    "reads": {"type": "array", "items": {"type": "string"}},
+    "after_g3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tools", "patterns"],
+      "properties": {"tools": {"type": "array", "items": {"type": "string"}}, "patterns": {"type": "array", "items": {"type": "string"}}}
+    },
+    "usage": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {"tokens": {"type": "string"}, "member_calls": {"type": "string"}, "seconds": {"type": "string"}}
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobs_at_once"],
+      "properties": {"jobs_at_once": {"type": "integer", "minimum": 1}}
+    },
+    "probation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["suite_threshold", "clean_jobs"],
+      "properties": {"suite_threshold": {"type": "number", "minimum": 0, "maximum": 1}, "clean_jobs": {"type": "integer", "minimum": 1}}
+    },
+    "estimate_defaults": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["per_attempt", "source_note"],
+      "properties": {
+        "per_attempt": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tokens", "member_calls", "pm_calls", "minutes"],
+          "properties": {
+            "tokens": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "member_calls": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "pm_calls": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "minutes": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+          }
+        },
+        "source_note": {"type": "string", "minLength": 1, "maxLength": 400}
+      }
+    },
+    "expected_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "what"],
+        "properties": {"id": {"type": "string", "pattern": "^[a-z_]{1,32}$"}, "what": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

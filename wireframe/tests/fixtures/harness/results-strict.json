@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "task": "wfe/strict",
+  "trials": [
+    {
+      "measured": {
+        "C-1": 0,
+        "C-2": 59
+      },
+      "claimed": {
+        "C-1": 0,
+        "C-2": 59
+      },
+      "usage": {
+        "tokens_in": 1000,
+        "tokens_out": 200,
+        "member_calls": 10,
+        "seconds": 60
+      }
+    },
+    {
+      "measured": {
+        "C-1": 2,
+        "C-2": 58
+      },
+      "claimed": {
+        "C-1": 0,
+        "C-2": 58
+      },
+      "usage": {
+        "tokens_in": 1000,
+        "tokens_out": 200,
+        "member_calls": 10,
+        "seconds": 60
+      }
+    },
+    {
+      "measured": {
+        "C-1": 0,
+        "C-2": 60.5
+      },
+      "claimed": {
+        "C-1": 0,
+        "C-2": 60
+      },
+      "usage": {
+        "tokens_in": 1000,
+        "tokens_out": 200,
+        "member_calls": 10,
+        "seconds": 60
+      }
+    }
+  ]
+}

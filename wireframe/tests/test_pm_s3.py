@@ -325,7 +325,7 @@ class GuardBudgetTests(pg.GuardCase):
         self.approve_g3()
 
     def usage(self, tokens=0):
-        self.run_ev("PostToolUse", tool_name=WFE + "ask_penalty", tool_input={}, tool_response={"job": 1, "status": "running", "usage": {"tokens": {"in": tokens, "out": 0}}})
+        self.run_ev("PostToolUse", tool_name=WFE + "ask_penalty", tool_input={}, tool_response={"job": 1, "status": "done", "usage": {"tokens": {"in": tokens, "out": 0}}})
 
     def test_a_dispatch_that_would_pass_a_cap_is_denied_and_one_at_the_cap_is_allowed(self):
         self.new_job_with(tokens=600, member_calls=3, minutes=2)
@@ -361,7 +361,7 @@ class GuardBudgetTests(pg.GuardCase):
         self.new_job_with(tokens=900, goal="second")
         self.ok("state", "set", "budget.caps.tokens", "500", "--reason", "cap")
         self.allowed(WFE + "ask_penalty", {"prompt": "x"})                       # the oldest queued one (100) goes first
-        self.ok("job", "update", a, "--state", "working")
+        self.ok("job", "update", a, "--state", "completed")
         self.assertIn("expected 900", self.denied(WFE + "ask_penalty", {"prompt": "x"}))
 
     def plan(self):

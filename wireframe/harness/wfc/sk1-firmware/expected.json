@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "checks": [
+    {"id": "C-1", "req": null, "metric": "build errors", "comparator": "==", "value": 0, "unit": "errors", "member": "wfc", "tool": "planned", "field": "planned"},
+    {"id": "C-2", "req": null, "metric": "failing unit tests", "comparator": "==", "value": 0, "unit": "tests", "member": "wfc", "tool": "planned", "field": "planned"},
+    {"id": "C-3", "req": null, "metric": "flash and RAM over the part's size", "comparator": "==", "value": 0, "unit": "bytes", "member": "wfc", "tool": "planned", "field": "planned"},
+    {"id": "C-4", "req": null, "metric": "static analysis findings", "comparator": "==", "value": 0, "unit": "findings", "member": "wfc", "tool": "planned", "field": "planned"},
+    {"id": "C-5", "req": null, "metric": "pin map entries that differ from the board's netlist", "comparator": "==", "value": 0, "unit": "pins", "member": "wfc", "tool": "planned", "field": "planned"}
+  ],
+  "threshold": 1.0
+}

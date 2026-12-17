@@ -17,10 +17,11 @@ Move the design between the apps, check the fit, and put each conflict to the PO
    - The PO chooses. Then `pm ledger tail -n 3` and `pm gate pass G4 --ledger-ref <id>`.
    - Log it: `pm log decision --text "<the choice>" --ledger-ref <id>`.
    - Open G4 again for the next decision.
-5. A change beyond the HLR in cost, layers, size, look, safety or a regulated item is a G4 decision too.
-6. When both members must argue it on the record, write `pm/meeting-request-<NN>.md` from `templates/meeting-request.md`. Give the PO the steps: `<plugin>/bin/room init ...` once, then open that folder in Claude and type `/room` with the file's path.
-7. Back in the project folder, read the meeting's decisions (`execute meeting.agenda {meeting}` on `wfs`, read-only). Turn them into WPs.
-8. `pm state set phase P6` at the start.
+5. A change to the interface contract after G3 is a G4 decision. Show the PO the change and what it does to each side (the numbers, with their tools). On the PO's words: `pm contract set --from <file> --reason R --ledger-ref <po id>`. Then log it with `pm log decision`. Work orders already sent name the old version: tell each member the new one.
+6. A change beyond the HLR in cost, layers, size, look, safety or a regulated item is a G4 decision too.
+7. When both members must argue it on the record, write `pm/meeting-request-<NN>.md` from `templates/meeting-request.md`. Give the PO the steps: `<plugin>/bin/room init ...` once, then open that folder in Claude and type `/room` with the file's path.
+8. Back in the project folder, read the meeting's decisions (`execute meeting.agenda {meeting}` on `wfs`, read-only). Turn them into WPs.
+9. `pm state set phase P6` at the start.
 
 ## Output
 - Moved designs, fit numbers with sources, `gates/G4-NN.md` per decision.

@@ -1,0 +1,31 @@
+{
+  "$comment": "harness/<member>/<task>/expected.json: the checks a run is graded on (checks.json items; req, tool and field may be null where none exists yet)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "checks", "threshold"],
+  "properties": {
+    "schema": {"const": 1},
+    "threshold": {"type": "number", "minimum": 0, "maximum": 1},
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "req", "metric", "comparator", "value", "unit", "member", "tool", "field"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^C-[0-9]+$"},
+          "req": {"type": ["string", "null"], "pattern": "^REQ-[0-9]+$"},
+          "metric": {"type": "string", "minLength": 1},
+          "comparator": {"enum": ["<=", "<", ">=", ">", "==", "in_range"]},
+          "value": {"type": ["number", "array"], "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+          "unit": {"type": "string"},
+          "tolerance": {"type": "number", "minimum": 0},
+          "member": {"enum": ["wfe", "wfs", "wfc"]},
+          "tool": {"type": ["string", "null"]},
+          "field": {"type": ["string", "null"]}
+        }
+      }
+    }
+  }
+}

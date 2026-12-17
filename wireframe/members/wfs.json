@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "wfs",
+  "name": "WireFrameShape",
+  "status": "available",
+  "domain": "mechanics: parametric 3D CAD, enclosures",
+  "min_app_version": null,
+  "server": "wfs",
+  "trust": "trusted",
+  "dispatch": [{"tool": "ask_penalty", "mode": "blocking"}],
+  "poll": {"tools": [], "dispatch_with_job_arg": ["ask_penalty"]},
+  "verify": [
+    {"tool": "measure", "measures": ["gap_mm", "mass_g", "size_mm"]},
+    {"tool": "wfs_check_clearance", "measures": ["gap_mm"]},
+    {"tool": "wfs_check_interference", "measures": ["contacts"]}
+  ],
+  "reads": ["app_status", "version", "inspect_design", "wfs_wfe_link_status"],
+  "after_g3": {"tools": [], "patterns": ["^link_lock$", "^link_unlock$", "^wfs_sync_to_wfe$", "^wfs_import_wfe_snapshot$", "^wfs_export.*", "^wfs_import.*", "^wfs_publish.*", "^wfs_meeting_request.*"]},
+  "usage": {"tokens": "tokens", "member_calls": "steps", "seconds": "seconds"},
+  "limits": {"jobs_at_once": 1},
+  "probation": null,
+  "estimate_defaults": {
+    "per_attempt": {"tokens": [100000, 500000, 2000000], "member_calls": [5, 25, 80], "pm_calls": [2, 6, 20], "minutes": [2, 10, 40]},
+    "source_note": "no history: PM default, no measured runs"
+  },
+  "expected_checks": []
+}

@@ -8,9 +8,13 @@ Cut the chosen concept into work packages (WPs) with checks and a budget. G3 is 
 - `templates/plan.md`, `templates/risks.md`, `templates/estimate.md`.
 
 ## Steps
-1. List the WPs. Ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` yours. No firmware WP: firmware needs stay in the requirements' `FW-<n>` lines.
+1. Run `pm members`. Give a WP only to an `available` member. List the WPs. Ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` yours. No firmware WP: firmware needs stay in the requirements' `FW-<n>` lines.
 2. Each WP has: an owner, the REQs it serves, inputs, the gist of its work order, a done-when (engine reads with numbers), depends-on, and a cap (default 1 job and 2 reworks).
-3. The interface between the two sides (outline, holes, keep-outs, fixed parts, connectors with edges, heights) is the named output of its own WP. Name it there. `contracts/interface.json` comes later.
+3. The interface between the two sides (outline, holes, keep-outs, fixed parts, connectors with edges, heights) is the output of its own WP. Name that WP. Then:
+   - Write the draft as `pm/contracts/draft.json`, in the shape of `reference.md` section 4.
+   - Run `pm contract check --file pm/contracts/draft.json`. Fix every problem it lists.
+   - Install it: `pm contract set --from pm/contracts/draft.json --reason "<why>"`. It becomes `pm/contracts/interface.json`, version 1.
+   - Every work order names the contract's version.
 4. Say which project and design each WP works on. If the PO approves link writes, say so in the plan: it is what `approved` in `/pipeline run` stands for.
 5. Write `pm/plan/plan.md` from `templates/plan.md`.
 6. Register the WPs: `pm state set wps '[{"id":"WP-E1","member":"wfe","state":"planned","depends":[],"reqs":["REQ-1"],"cap":{"jobs":1,"reworks":2},"attempts":0}, ...]' --reason R`.

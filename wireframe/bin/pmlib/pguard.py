@@ -5,19 +5,13 @@ import re
 
 from roomlib import guard, policy
 
-from . import redact, store
+from . import members, redact, store
 
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
-WFE_EXTRA_READS = ("design_status", "read_design", "pipeline_status", "list_commands", "list_projects", "is_busy", "job_status",
-                   "read_guide", "list_design_tools", "wfe_wfs_link_status", "wfe_read_mechanical_result")
-WFE_DISPATCH = ("ask_penalty", "run_command")
-POLLS = ("job_status", "is_busy")
-WFE_LINK = re.compile(r"^(?:wfe_link_lock|wfe_link_unlock|wfe_export_.*|wfe_import_.*|wfe_publish.*|wfe_meeting_request.*)$")
-WFS_LINK = re.compile(r"^(?:link_lock|link_unlock|wfs_sync_to_wfe|wfs_import_wfe_snapshot|wfs_export.*|wfs_import.*|wfs_publish.*|wfs_meeting_request.*)$")
-WFS_READS = ("app_status", "version", "measure", "inspect_design", "wfs_check_clearance", "wfs_check_interference", "wfs_wfe_link_status")
 NOT_THE_PM = "the PM does not edit designs; send a work order (pm job new, then ask_penalty or run_command)"
 _WRITEISH = re.compile(r">|(?<![\w./-])(?:tee|cp|mv|rm|truncate|dd|ln|install|touch|python[0-9.]*|perl|ruby|node|awk)(?![\w-])|(?<![\w-])sed\b[^|;&\n]*\s-[A-Za-z]*i")
-_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|estimate\.json|\.pending|jobs|pm/hlr|pm/gates)(?![\w-])")
+_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|estimate\.json|\.pending|jobs|pm/hlr|pm/gates|contracts/interface(?:\.v[0-9]+)?\.json)(?![\w-])")
+_CONTRACT = re.compile(r"^interface(?:\.v[0-9]+)?\.json$")
 
 
 def _abs(path, cwd, root):
@@ -28,6 +22,8 @@ def _abs(path, cwd, root):
 def _protected(real, root):
     pm = os.path.join(os.path.realpath(root), "pm")
     if real in (os.path.join(pm, "state.json"), os.path.join(pm, "ledger.jsonl"), os.path.join(pm, "plan", "estimate.json")):
+        return True
+    if os.path.dirname(real) == os.path.join(pm, "contracts") and _CONTRACT.match(os.path.basename(real)):
         return True
     return any(real == os.path.join(pm, d) or real.startswith(os.path.join(pm, d) + os.sep) for d in ("jobs", ".pending", "hlr", "gates"))
 
@@ -62,6 +58,11 @@ def _queued_job(root, member):
     return next((j for j in store.list_jobs(root) if j.get("member") == member and j.get("state") == "queued"), None)
 
 
+def _running_jobs(root, member):
+    """The member's jobs that are working or waiting for input."""
+    return [j for j in store.list_jobs(root) if j.get("member") == member and j.get("state") in ("working", "input_required")]
+
+
 def _passes_cap(job, caps, used):
     """The refusal for the first of tokens, member_calls, minutes where used + this job's expected would pass a set cap."""
     for u in ("tokens", "member_calls", "minutes"):
@@ -91,7 +92,7 @@ def decide(ev, root, st):
     if name == "Bash":
         cmd = args.get("command")
         if isinstance(cmd, str) and _NAMES.search(cmd) and _WRITEISH.search(cmd):
-            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/plan/estimate.json, pm/jobs, pm/hlr, pm/gates and pm/.pending; use the pm command")
+            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/plan/estimate.json, pm/jobs, pm/hlr, pm/gates, pm/.pending and the contract pm/contracts/interface*.json; use the pm command")
     # 2
     if st.get("guard") == "off":
         return None, None
@@ -111,29 +112,33 @@ def decide(ev, root, st):
         if tool == "wireframe_setup":
             return _deny(root, ev, "setup is the PO's")
         return None, None
-    if server not in ("wfe", "wfs"):
+    mem = members.by_server(server)
+    if mem is None:
         return None, None
-    poll = tool in POLLS or (tool == "ask_penalty" and args.get("job") is not None)
+    if mem["status"] == "planned":
+        return _deny(root, ev, "%s is planned, not available; firmware needs stay FW lines" % mem["name"])
+    server = mem["id"]
+    poll = members.is_poll(server, tool, args)
     dispatch = False
     if server == "wfe":
         # 4
-        if tool in WFE_EXTRA_READS or tool in guard.WFE_READS:
+        if members.is_read(server, tool):
             pass
-        elif tool in WFE_DISPATCH:
+        elif members.is_dispatch(server, tool):
             dispatch = not poll
-        elif tool == "write_brief" or WFE_LINK.match(tool):
+        elif members.after_g3(server, tool):
             if not g3:
                 return _deny(root, ev, "the plan and budget are not approved (G3); %s waits for it" % tool)
         else:
             return _deny(root, ev, NOT_THE_PM)
     else:
         # 5
-        if tool == "ask_penalty":
+        if members.is_dispatch(server, tool):
             dispatch = not poll
-        elif WFS_LINK.match(tool):
+        elif members.after_g3(server, tool):
             if not g3:
                 return _deny(root, ev, "the plan and budget are not approved (G3); %s waits for it" % tool)
-        elif tool in WFS_READS:
+        elif members.is_read(server, tool):
             pass
         elif tool in guard.WRITING_TOOLS:
             return _deny(root, ev, NOT_THE_PM)
@@ -153,6 +158,10 @@ def decide(ev, root, st):
         job = _queued_job(root, server)
         if job is None:
             return _deny(root, ev, "create the job first: pm job new --member %s --wp WP-.. --goal ..." % server)
+        busy = _running_jobs(root, server)
+        if len(busy) >= members.jobs_at_once(server):
+            return _deny(root, ev, "%s already runs job %s (%s); one job at a time per member; if that job is dead: pm job update %s --state failed"
+                         % (server, busy[0]["job_key"], busy[0]["wp"], busy[0]["job_key"]))
         used = store.budget_used(root)
         over = store.over_cap(st["budget"]["caps"], used)
         if over:

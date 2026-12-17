@@ -12,6 +12,9 @@ Requirements this package serves, verbatim:
 Inputs:
 <<INPUTS: project or design and revision, brief revision, files>>
 
+Contract: <<CONTRACT: the version of pm/contracts/interface.json, and the parts that bind you>>
+The contract fixes the shared numbers (outline, holes, keep-outs, fixed parts, connectors, heights). Do not change them. If one must change, stop and say so in your report.
+
 You may change: <<MAY_CHANGE>>
 You must not change: <<MUST_NOT_CHANGE>>
 If an input is missing or two requirements disagree, stop and ask in your report. Do not guess a number.

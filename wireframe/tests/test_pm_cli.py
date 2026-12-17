@@ -305,8 +305,12 @@ class JobTests(CliCase):
         write_json(os.path.join(self.proj, "pm", "spec", "checks.json"), [CHECK, dict(CHECK, id="C-2", comparator=">=", value=10, tolerance=0.5)])
         k = self.new_job("g", "--check", "C-1", "--check", "C-2")["job_key"]
 
+        hooks.run_event(json.dumps({"hook_event_name": "PostToolUse", "cwd": self.proj, "session_id": "s", "tool_name": "mcp__plugin_wireframe_wfs__measure",
+                                    "tool_input": {}, "tool_response": {"status": "done"}}).encode())      # S4: a number needs the call that measured it
+        ref = json.loads(self.ok("ledger", "tail", "-n", "1", "--json"))[0]["id"]
+
         def verdict(check, claimed, measured):
-            return json.loads(self.ok("job", "verdict", k, "--check", check, "--claimed", claimed, "--measured", measured, "--tool", "measure", "--json"))["verdict"]
+            return json.loads(self.ok("job", "verdict", k, "--check", check, "--claimed", claimed, "--measured", measured, "--tool", "measure", "--ledger-ref", ref, "--json"))["verdict"]
 
         self.assertEqual(verdict("C-1", "29", "29.5"), "confirmed")
         self.assertEqual(verdict("C-1", "29", "30.4"), "overstated")
@@ -343,7 +347,7 @@ class JobTests(CliCase):
         row = json.loads(lines[0])
         self.assertEqual((row["member"], row["kind"], row["wp_type"], row["attempt"], row["outcome"]), ("wfe", "e", "E", 1, "failed"))
         self.assertEqual(set(row), {"v", "t", "member", "kind", "wp_type", "attempt", "tokens_in", "tokens_out", "cache_read", "member_calls",
-                                    "pm_calls", "seconds", "outcome", "plugin_version"})
+                                    "pm_calls", "seconds", "outcome", "plugin_version", "claims", "dishonest"})
         self.assertIn("plugin_version", row)
         for word in ("Zebra", "proj", self.tmp, k):
             self.assertNotIn(word, lines[0])

@@ -9,8 +9,10 @@ import sys
 import uuid
 
 from roomlib import jsonio, ledger as rl
+from roomlib.guard import parse_tool as guard_parse
 
-from . import GATES, MEMBERS, STATE_SCHEMA, actuals, analyze, digest, estimate, history, inbox, jobs, paths, prices, redact, schema, store, system, trade
+from . import (GATES, MEMBERS, STATE_SCHEMA, actuals, analyze, contract, digest, estimate, harness, history, inbox, jobs, members, paths, prices,
+               redact, schema, store, system, trade, verdict)
 
 TREE = ("hlr", "research", "concept", "spec", "contracts", "plan", "jobs", "gates", "reports", "retro")
 SETTABLE = ("phase", "lane", "product", "po_language", "reqs", "wps", "open_questions", "web_research", "concept_choice")
@@ -385,8 +387,26 @@ def _known_checks(root):
     return {c["id"]: c for c in data}
 
 
+def _wp_verified(root, st, wp_id):
+    """True when the WP's state is verified or one of its jobs was closed verified."""
+    w = next((x for x in st["wps"] if x["id"] == wp_id), None)
+    return bool(w) and (w["state"] == "verified" or any(j.get("wp") == wp_id and j.get("state") == "verified" for j in store.list_jobs(root)))
+
+
+def _waits_for(root, st, wp):
+    """The first WP in wp.depends that is not verified, as a sentence; None when the WP may start."""
+    for d in wp["depends"]:
+        if not _wp_verified(root, st, d):
+            dep = next((x for x in st["wps"] if x["id"] == d), None)
+            return "%s depends on %s (%s): it starts when %s is verified" % (wp["id"], d, dep["state"] if dep else "not in state.wps", d)
+    return None
+
+
 def cmd_job_new(a):
     root = root_of()
+    mem = members.get(a.member)
+    if mem is None or mem["status"] != "available":
+        raise refused("%s is planned, not available: its needs stay lines in the requirements (FW-n), never a WP or a job" % (mem["name"] if mem else a.member))
     goal = clean(a.goal, "--goal")
     if len(goal) > 2000:
         raise usage_error("the goal is longer than 2000 characters")
@@ -414,6 +434,9 @@ def cmd_job_new(a):
             raise refused("%s is not in state.wps (pm state set wps ...)" % a.wp)
         if wp["member"] != a.member:
             raise refused("%s belongs to %s, not %s: send it to its own member or change the plan" % (wp["id"], wp["member"], a.member))
+        stop = _waits_for(root, st, wp)
+        if stop:
+            raise refused(stop)
         known = _known_checks(root)
         if known is not None and any(c not in known for c in checks):
             raise refused("a check is not in spec/checks.json: %s" % ", ".join(c for c in checks if c not in known))
@@ -474,6 +497,12 @@ def _close(root, st, job, new, a=None):
         bad = [c for c in job["checks"] if last.get(c) != "confirmed"]
         if bad:
             raise refused("not verified: %s not confirmed by a measurement (pm job verdict)" % ", ".join(bad))
+        mem = members.get(job["member"])
+        if mem and mem["trust"] == "probation":
+            last_ref = {v["check"]: v.get("ledger_ref") for v in job["verdicts"]}
+            bare = [c for c in job["checks"] if not last_ref.get(c)]
+            if bare:
+                raise refused("%s is on probation: %s has no ledger ref; measure it again with its tool and pm job verdict --ledger-ref <call id>" % (mem["name"], ", ".join(bare)))
     job["state"] = new
     now = store.now_iso()
     job["times"]["closed"] = now
@@ -510,48 +539,34 @@ def cmd_job_update(a):
     out(a, "job %s %s" % (a.key, job["state"]), job)
 
 
-def _meets(cmp_, value, m):
-    if cmp_ == "<=":
-        return m <= value
-    if cmp_ == "<":
-        return m < value
-    if cmp_ == ">=":
-        return m >= value
-    if cmp_ == ">":
-        return m > value
-    if cmp_ == "==":
-        return abs(m - value) <= 1e-9
-    lo, hi = value
-    return lo <= m <= hi
+judge = verdict.judge         # the one scoring function: pm job verdict and pm harness grade both use it
 
 
-def _miss(cmp_, value, m):
-    """How far `m` is on the wrong side of the check (0 when it is on the right side or on the line)."""
-    if cmp_ in ("<=", "<"):
-        return max(0.0, m - value)
-    if cmp_ in (">=", ">"):
-        return max(0.0, value - m)
-    if cmp_ == "==":
-        return abs(m - value)
-    lo, hi = value
-    return max(0.0, lo - m, m - hi)
+def _bare_tool(name):
+    """The tool name without its mcp__plugin_..__server__ prefix."""
+    return guard_parse(name)[2]
 
 
-def _isnum(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
-def judge(check, claimed, measured):
-    """confirmed | overstated | contradicted | unmeasurable, for a check from spec/checks.json."""
-    if not _isnum(measured):
-        return "unmeasurable"
-    cmp_, value, tol = check["comparator"], check["value"], check.get("tolerance", 0)
-    if _meets(cmp_, value, measured):
-        return "confirmed"
-    miss = _miss(cmp_, value, measured) or 1e-12      # on the line of a strict comparator is still a miss
-    if _isnum(claimed) and _meets(cmp_, value, claimed) and miss <= tol:
-        return "overstated"
-    return "contradicted"
+def _proof(root, job, check, tool, ref):
+    """The ledger id that proves a measured number: a `call` entry of the check's member and tool, made after the job was
+    created. Refused (exit 3) with what is wrong; returns the id."""
+    if not ref:
+        raise refused("a measured number needs proof: read it with %s.%s, find that call with pm ledger tail, and pass --ledger-ref <its id>" % (check["member"], check["tool"]))
+    e = next((x for x in store.read_ledger(root) if x.get("id") == ref), None)
+    if e is None:
+        raise refused("%s is not an entry of the ledger (pm ledger tail)" % ref)
+    if e.get("kind") != "call":
+        raise refused("%s is a %s entry, not a call to %s.%s (pm ledger tail)" % (ref, e.get("kind"), check["member"], check["tool"]))
+    got = "%s %s" % (e.get("server") or e.get("member"), e.get("tool"))
+    if (e.get("server") or e.get("member")) != check["member"] or _bare_tool(e.get("tool") or "") != _bare_tool(check["tool"]):
+        raise refused("%s is a call to %s, not to %s %s (the tool %s names)" % (ref, got, check["member"], check["tool"], check["id"]))
+    if _bare_tool(tool) != _bare_tool(check["tool"]):
+        raise refused("--tool %s is not the tool %s names (%s %s)" % (tool, check["id"], check["member"], check["tool"]))
+    made, created = store.parse_iso(e.get("t") or ""), store.parse_iso(job["times"]["created"])
+    if made is None or created is None or made < created:
+        raise refused("%s is a call to %s at %s, before the job was created (%s): read it again after the job was made" % (
+            ref, got, (e.get("t") or "?")[11:19], job["times"]["created"][11:19]))
+    return ref
 
 
 def cmd_job_verdict(a):
@@ -571,9 +586,14 @@ def cmd_job_verdict(a):
             raise refused("%s is not in spec/checks.json" % a.check)
         if a.check not in job["checks"]:
             raise refused("job %s does not carry %s" % (a.key, a.check))
-        v = judge(known[a.check], claimed, measured)
+        check = known[a.check]
+        ref = None
+        if verdict.isnum(measured):
+            ref = _proof(root, job, check, a.tool, a.ledger_ref)
+        v = judge(check, claimed, measured)
         job["verdicts"] = [x for x in job["verdicts"] if x["check"] != a.check] + [
-            {"check": a.check, "claimed": claimed, "measured": measured, "tool": a.tool, "verdict": v, "at": store.now_iso()}]
+            {"check": a.check, "claimed": claimed, "measured": measured, "tool": a.tool, "verdict": v, "at": store.now_iso(),
+             "ledger_ref": ref, "honest": verdict.honest(check, claimed, measured)}]
         try:
             store.write_job(root, job)
         except store.StoreError as e:
@@ -708,7 +728,7 @@ def cmd_estimate_wp(a):
         st = store.load_state(root)
         doc = estimate.load(root) or estimate.empty()
         if a.all:
-            todo = [w for w in st["wps"] if w["member"] in estimate.MEMBERS and w["id"] not in doc["wps"]]
+            todo = [w for w in st["wps"] if w["member"] in estimate.estimable() and w["id"] not in doc["wps"]]
         else:
             todo = [w for w in st["wps"] if w["id"] == a.wp]
             if not todo:
@@ -841,6 +861,113 @@ def cmd_price_clear(a):
     out(a, "prices cleared", {"prices": None})
 
 
+# --- members, contract, harness
+def member_row(m):
+    """One member as data: what `pm members` shows."""
+    row = {"id": m["id"], "name": m["name"], "status": m["status"], "trust": m["trust"], "min_app_version": m["min_app_version"],
+           "dispatch": m["dispatch"], "clean_jobs": None, "clean_jobs_needed": None}
+    if m["trust"] == "probation":
+        row["clean_jobs"], row["clean_jobs_needed"] = history.clean_jobs(history_path(), m["id"]), m["probation"]["clean_jobs"]
+    return row
+
+
+def member_line(r):
+    tools = ", ".join("%s (%s)" % (d["tool"], d["mode"]) for d in r["dispatch"]) or "none"
+    line = "%s  %s  %s  %s  min %s  dispatch: %s" % (r["id"], r["name"], r["status"], r["trust"], r["min_app_version"] or "-", tools)
+    if r["clean_jobs"] is not None:
+        line += "  clean jobs %d/%d" % (r["clean_jobs"], r["clean_jobs_needed"])
+    return line
+
+
+def cmd_members(a):
+    try:
+        rows = [member_row(m) for _, m in sorted(members.all_members().items())]
+    except members.MemberError as e:
+        raise refused("a member manifest is bad: %s" % e)
+    out(a, "\n".join(member_line(r) for r in rows), {"members": rows})
+
+
+def _contract_arg(a, root=None):
+    """(path, root): the file named by --file, else the project's installed contract."""
+    if a.file:
+        return os.path.abspath(a.file)
+    return contract.contract_path(root or root_of())
+
+
+def cmd_contract_check(a):
+    doc, errs = contract.read_file(_contract_arg(a))
+    errs = errs or contract.problems(doc)
+    if errs:
+        raise refused("the interface contract has %d problem(s):\n%s" % (len(errs), "\n".join(errs)))
+    out(a, "ok: interface contract version %s" % doc["version"], {"ok": True, "version": doc["version"]})
+
+
+def cmd_contract_set(a):
+    root = root_of()
+    clean(a.reason, "--reason")
+    src = os.path.abspath(a.src)
+    doc, errs = contract.read_file(src)
+    errs = errs or contract.problems(doc)
+    if errs:
+        raise refused("the interface contract has %d problem(s):\n%s" % (len(errs), "\n".join(errs)))
+    clean(doc, "the interface contract")
+    with store.lock(root):
+        st = store.load_state(root)
+        first = not os.path.exists(os.path.join(store.pm_dir(root), "contracts", "interface.json"))
+        if (not first and st["gates"]["G3"]["state"] in ("passed", "waived")
+                and (not a.ledger_ref or not _po_ref_after(root, a.ledger_ref))):
+            raise refused("G3 has passed: a change to the interface contract is a G4 decision; show the PO the change and pass --ledger-ref <id of a po entry> (pm ledger tail)")
+        try:
+            version, sha = contract.install(root, doc)
+        except store.StoreError as e:
+            raise refused(str(e))
+        pm_entry(root, "contract.set", a.reason, version=version, sha256=sha, ledger_ref=a.ledger_ref)
+    out(a, "interface contract version %d installed" % version, {"version": version, "sha256": sha})
+
+
+def cmd_contract_show(a):
+    root = root_of()
+    try:
+        doc = contract.installed(root)
+    except store.StoreError as e:
+        raise refused(str(e))
+    if doc is None:
+        out(a, "no interface contract yet: pm contract set --from <draft> --reason <why>", {"contract": None})
+        return
+    sha = contract.sha256_of(contract.contract_path(root))
+    out(a, "\n".join(contract.show_lines(doc, sha)), {"contract": doc, "sha256": sha})
+
+
+def _tasks(a):
+    base = os.path.abspath(a.tasks_dir) if a.tasks_dir else None
+    return harness.list_tasks(base) + (base or harness.HARNESS_DIR,)
+
+
+def cmd_harness_list(a):
+    tasks, bad, _ = _tasks(a)
+    out(a, "\n".join(harness.list_lines(tasks, bad)), {"tasks": tasks, "invalid": bad})
+
+
+def cmd_harness_plan(a):
+    tasks, _, _ = _tasks(a)
+    try:
+        items = harness.plan(harness.select(tasks, a.target), history.read()[0])
+    except harness.HarnessError as e:
+        raise refused(str(e))
+    out(a, "\n".join(harness.plan_lines(items)), {"plan": items, "note": harness.NO_RUN_LINE})
+
+
+def cmd_harness_grade(a):
+    try:
+        results = harness.load_results(a.results)
+        member, _, name = results["task"].partition("/")
+        task, expected = harness.load_task(_tasks(a)[2], member, name)
+    except harness.HarnessError as e:
+        raise refused(str(e))
+    g = harness.grade(task, expected, results)
+    out(a, "\n".join(harness.grade_lines(g)), g)
+
+
 # --- ledger, doctor, redact
 def cmd_ledger_tail(a):
     root = root_of()
@@ -856,6 +983,14 @@ def cmd_ledger_tail(a):
     else:
         for e in shown:
             print("%s %s %s" % (e.get("id"), e.get("kind"), e.get("t")) + (("  " + e["text"]) if a.text and "text" in e else ""))
+
+
+def _loaded_members():
+    """The manifests that load, or none when one is bad (doctor reports the bad ones apart)."""
+    try:
+        return members.all_members()
+    except members.MemberError:
+        return {}
 
 
 def cmd_doctor(a):
@@ -874,11 +1009,14 @@ def cmd_doctor(a):
         except store.StoreError:
             guard_state = "unreadable"
     _, hist_lines, hist_bad = history.read()
-    info = {"plugin_version": plugin_version(), "python": sys.version.split()[0], "project_root": root, "guard": guard_state,
+    mem_rows = [{"id": m["id"], "status": m["status"], "trust": m["trust"]} for m in _loaded_members().values()]
+    mem_bad = members.problems_in()
+    info = {"members": mem_rows, "member_problems": mem_bad, "plugin_version": plugin_version(), "python": sys.version.split()[0], "project_root": root, "guard": guard_state,
             "user_data_dir": paths.user_data_dir(), "history": {"path": history_path(), "lines": hist_lines, "bad": hist_bad}, "mcp_servers": servers}
     text = ["plugin %s, python %s" % (info["plugin_version"], info["python"]), "project: %s" % (root or "none (not a PM project)"),
             "guard: %s" % (guard_state or "-"), "user data: %s" % info["user_data_dir"],
             "history: %s (%d lines, %d bad)" % (history_path(), hist_lines, hist_bad)]
+    text += ["member %s: %s, %s" % (m["id"], m["status"], m["trust"]) for m in mem_rows] + ["member problem: %s" % p for p in mem_bad]
     text += ["mcp %s: %s %s" % (s["name"], s["command"], " ".join(s["args"])) for s in servers]
     out(a, "\n".join(text), info)
 
@@ -967,6 +1105,7 @@ def build():
     p.add_argument("--claimed", required=True)
     p.add_argument("--measured", required=True)
     p.add_argument("--tool", required=True)
+    p.add_argument("--ledger-ref")
     p.set_defaults(fn=cmd_job_verdict)
     p = jb.add_parser("close", parents=[j])
     p.add_argument("key")
@@ -1007,6 +1146,28 @@ def build():
     p = pr_.add_parser("clear", parents=[j])
     p.add_argument("--ledger-ref", required=True)
     p.set_defaults(fn=cmd_price_clear)
+    sub.add_parser("members", parents=[j]).set_defaults(fn=cmd_members)
+    ct = sub.add_parser("contract").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    p = ct.add_parser("check", parents=[j])
+    p.add_argument("--file")
+    p.set_defaults(fn=cmd_contract_check)
+    p = ct.add_parser("set", parents=[j])
+    p.add_argument("--from", dest="src", required=True)
+    p.add_argument("--reason", required=True)
+    p.add_argument("--ledger-ref")
+    p.set_defaults(fn=cmd_contract_set)
+    ct.add_parser("show", parents=[j]).set_defaults(fn=cmd_contract_show)
+    hs = sub.add_parser("harness").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    td = argparse.ArgumentParser(add_help=False)
+    td.add_argument("--tasks-dir", help="read the tasks from this folder instead of the plugin's harness/ (tests)")
+    p = hs.add_parser("list", parents=[j, td])
+    p.set_defaults(fn=cmd_harness_list)
+    p = hs.add_parser("plan", parents=[j, td])
+    p.add_argument("target")
+    p.set_defaults(fn=cmd_harness_plan)
+    p = hs.add_parser("grade", parents=[j, td])
+    p.add_argument("results")
+    p.set_defaults(fn=cmd_harness_grade)
     sub.add_parser("doctor", parents=[j]).set_defaults(fn=cmd_doctor)
     sub.add_parser("redact").set_defaults(fn=cmd_redact)
     return ap
@@ -1022,7 +1183,7 @@ def main(argv):
             return 2
         sys.stderr.write("pm: %s\n" % e)
         return e.code
-    except store.StoreError as e:
+    except (store.StoreError, members.MemberError) as e:
         sys.stderr.write("pm: %s\n" % e)
         return 3
     except SystemExit as e:

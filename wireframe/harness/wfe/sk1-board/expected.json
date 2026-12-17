@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "checks": [
+    {"id": "C-1", "req": null, "metric": "unconnected pins", "comparator": "==", "value": 0, "unit": "pins", "member": "wfe", "tool": "pipeline_status", "field": "unconnected"},
+    {"id": "C-2", "req": null, "metric": "ERC errors", "comparator": "==", "value": 0, "unit": "errors", "member": "wfe", "tool": "design_status", "field": "erc.errors"},
+    {"id": "C-3", "req": null, "metric": "DRC errors", "comparator": "==", "value": 0, "unit": "errors", "member": "wfe", "tool": "design_status", "field": "drc.errors"},
+    {"id": "C-4", "req": null, "metric": "board outline width", "comparator": "<=", "value": 60, "unit": "mm", "member": "wfe", "tool": "read_design", "field": "board.outline.w"},
+    {"id": "C-5", "req": null, "metric": "board outline height", "comparator": "<=", "value": 40, "unit": "mm", "member": "wfe", "tool": "read_design", "field": "board.outline.h"}
+  ],
+  "threshold": 1.0
+}

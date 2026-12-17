@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfe",
+  "task": "tiny",
+  "suite": "capability",
+  "status": "ready",
+  "title": "Tiny tiny task",
+  "goal": "a fixture",
+  "work_order": "make it",
+  "kind": "pipeline",
+  "trials": 3
+}

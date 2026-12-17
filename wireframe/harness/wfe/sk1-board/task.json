@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfe",
+  "task": "sk1-board",
+  "suite": "capability",
+  "status": "ready",
+  "title": "SK-1 board through /pipeline run, from a brief",
+  "goal": "Take the SK-1 sensor box brief (60 x 40 mm board, coin cell, BLE) through /pipeline run until the board stage and leave a design with no open pins and no rule errors.",
+  "work_order": "Run /pipeline run until routing on the SK-1 brief. Report each stage's gate with the numbers the engines show. Do not change the brief.",
+  "kind": "pipeline",
+  "trials": 3
+}

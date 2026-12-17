@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "member": "wfc",
+  "task": "sk1-firmware",
+  "suite": "capability",
+  "status": "planned",
+  "title": "SK-1 firmware (WireFrameCode)",
+  "goal": "Firmware for the SK-1 sensor box: read the sensor and send one reading every 60 s over BLE. WireFrameCode is planned, so no run exists yet.",
+  "work_order": "planned",
+  "kind": "firmware",
+  "trials": 3
+}
