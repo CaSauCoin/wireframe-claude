@@ -17,7 +17,7 @@ WFS_LINK = re.compile(r"^(?:link_lock|link_unlock|wfs_sync_to_wfe|wfs_import_wfe
 WFS_READS = ("app_status", "version", "measure", "inspect_design", "wfs_check_clearance", "wfs_check_interference", "wfs_wfe_link_status")
 NOT_THE_PM = "the PM does not edit designs; send a work order (pm job new, then ask_penalty or run_command)"
 _WRITEISH = re.compile(r">|(?<![\w./-])(?:tee|cp|mv|rm|truncate|dd|ln|install|touch|python[0-9.]*|perl|ruby|node|awk)(?![\w-])|(?<![\w-])sed\b[^|;&\n]*\s-[A-Za-z]*i")
-_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|\.pending|jobs|pm/hlr|pm/gates)(?![\w-])")
+_NAMES = re.compile(r"(?<![\w-])(?:state\.json|ledger\.jsonl|estimate\.json|\.pending|jobs|pm/hlr|pm/gates)(?![\w-])")
 
 
 def _abs(path, cwd, root):
@@ -27,7 +27,7 @@ def _abs(path, cwd, root):
 
 def _protected(real, root):
     pm = os.path.join(os.path.realpath(root), "pm")
-    if real in (os.path.join(pm, "state.json"), os.path.join(pm, "ledger.jsonl")):
+    if real in (os.path.join(pm, "state.json"), os.path.join(pm, "ledger.jsonl"), os.path.join(pm, "plan", "estimate.json")):
         return True
     return any(real == os.path.join(pm, d) or real.startswith(os.path.join(pm, d) + os.sep) for d in ("jobs", ".pending", "hlr", "gates"))
 
@@ -57,8 +57,20 @@ def _deny(root, ev, reason, session=None):
     return "deny", reason
 
 
-def _job_open(root, member):
-    return any(j.get("member") == member and j.get("state") == "queued" for j in store.list_jobs(root))
+def _queued_job(root, member):
+    """The job a dispatch to `member` would link to: the oldest queued one (the hook links the same)."""
+    return next((j for j in store.list_jobs(root) if j.get("member") == member and j.get("state") == "queued"), None)
+
+
+def _passes_cap(job, caps, used):
+    """The refusal for the first of tokens, member_calls, minutes where used + this job's expected would pass a set cap."""
+    for u in ("tokens", "member_calls", "minutes"):
+        cap, e = caps.get(u), (job.get("budget") or {}).get(u)
+        if cap is not None and e is not None and used.get(u, 0) + e > cap:
+            n = used.get(u, 0)
+            return ("%s: used %s + this job's expected %s would pass the cap %s; ask the PO (raise the cap by a named number, cut scope, or stop)"
+                    % (u, ("%g" % round(n, 1)) if isinstance(n, float) else n, e, cap))
+    return None
 
 
 def decide(ev, root, st):
@@ -79,7 +91,7 @@ def decide(ev, root, st):
     if name == "Bash":
         cmd = args.get("command")
         if isinstance(cmd, str) and _NAMES.search(cmd) and _WRITEISH.search(cmd):
-            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/jobs, pm/hlr, pm/gates and pm/.pending; use the pm command")
+            return _deny(root, ev, "only bin/pm and the hooks write pm/state.json, pm/ledger.jsonl, pm/plan/estimate.json, pm/jobs, pm/hlr, pm/gates and pm/.pending; use the pm command")
     # 2
     if st.get("guard") == "off":
         return None, None
@@ -138,10 +150,15 @@ def decide(ev, root, st):
     if dispatch:
         if not g3:
             return _deny(root, ev, "the plan and budget are not approved (G3); get the PO's words, then pm gate pass G3")
-        if not _job_open(root, server):
+        job = _queued_job(root, server)
+        if job is None:
             return _deny(root, ev, "create the job first: pm job new --member %s --wp WP-.. --goal ..." % server)
-        over = store.over_cap(st["budget"]["caps"], store.budget_used(root))
+        used = store.budget_used(root)
+        over = store.over_cap(st["budget"]["caps"], used)
         if over:
             u, v, cap = over[0]
             return _deny(root, ev, "%s cap reached: %s/%s; ask the PO" % (u, v, cap))
+        why = _passes_cap(job, st["budget"]["caps"], used)
+        if why:
+            return _deny(root, ev, why)
     return None, None

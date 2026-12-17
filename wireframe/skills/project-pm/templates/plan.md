@@ -21,8 +21,10 @@ The same list is in `state.wps` (`pm state set wps`). The interface between the 
 |---|---|---|---|---|---|---|---|---|
 | WP-E1 | WireFrameEDA | <<REQ-n>> | <<gist>> | <<read and number>> | <<C-n>> | - | 1 / 2 | planned |
 
-## Budget
+## Estimate and budget
 
-- Caps (`pm state set budget.caps`): <<jobs, reworks, tokens, member calls, PM calls, minutes>>
-- Source of each number: <<PM default / history / PO said>>
+- Estimate (`pm estimate show`, file `pm/plan/estimate.json`): <<expected tokens, MCP calls, minutes; range>>
+- Caps (`pm estimate caps`, or the PO's own numbers): <<jobs, reworks, tokens, member calls, PM calls, minutes>>
+- Source of each number: <<default / history, n jobs / PM, with the reason / PO said>>
+- Prices: <<`pm price show`, or "none set">>
 - Used so far: see `pm status`.

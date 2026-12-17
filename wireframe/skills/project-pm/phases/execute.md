@@ -3,13 +3,17 @@
 Send each ready WP to its member, then check the result with the engines.
 
 ## Inputs
-- `pm status` (the WPs, the caps, the open jobs).
+- `pm status` (the WPs, the `budget:` line, the open jobs).
 - `pm/plan/plan.md`, `pm/spec/checks.json`.
 - `prompts/work-order.md`, `prompts/rework.md`.
 
 ## Steps
+Before each dispatch, read the `budget:` line of `pm status`.
+- At WARN (80 % of a cap), say it to the PO in one line, with the numbers.
+- If the guard refuses with "would pass the cap", do not work around it. Tell the PO the numbers and give three choices: raise the cap by a named number, cut scope, or stop.
+
 For each WP whose dependencies are `verified`:
-1. `pm job new --member wfe|wfs --wp WP-x --goal "<gist>" --check C-1 --check C-2 --input <ref>`. It refuses before G3 and past a cap. The same inputs return the same job: a restart never sends twice.
+1. `pm job new --member wfe|wfs --wp WP-x --kind <the WP's kind> --goal "<gist>" --check C-1 --check C-2 --input <ref>`. It refuses before G3 and past a cap. Without `--budget`, the job's budget is the WP's expected cost per attempt (`pm/plan/estimate.json`). The same inputs return the same job: a restart never sends twice.
 2. Fill `prompts/work-order.md` (`<<JOB_KEY>>`, `<<CHECK_IDS>>`, the REQ lines verbatim, the done-when, what may change).
 3. Dispatch. WFS first: `ask_penalty` answers with a job handle. Then WireFrameEDA: `run_command "/pipeline run until <stage> <gist>"` when `/pipeline` is in `list_commands`, else `ask_penalty`.
 4. WireFrameEDA blocks until it answers. Tell the PO before the call that you will be quiet until it answers.

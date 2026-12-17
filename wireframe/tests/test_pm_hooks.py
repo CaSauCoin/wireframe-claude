@@ -75,6 +75,10 @@ class ProjectCase(common.TempCase):
         for u in ("jobs", "reworks"):
             if caps[u] is None:
                 self.ok("state", "set", "budget.caps." + u, "50", "--reason", "caps for the test")
+        for u, n in (("tokens", "1000000000"), ("pm_calls", "100000"), ("minutes", "100000")):      # G3 needs these caps too
+            if caps[u] is None:
+                self.ok("state", "set", "budget.caps." + u, n, "--reason", "caps for the test")
+        self.ok("estimate", "wp", "--all")                                                           # and an estimate for each member WP
         self.ok("gate", "open", "G3")
         self.ok("gate", "pass", "G3", "--ledger-ref", self.say("plan approved"))
 

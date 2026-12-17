@@ -1,0 +1,171 @@
+{
+  "$comment": "pm/plan/estimate.json, written only by bin/pm (the O <= M <= P order is checked in pmlib/estimate.py)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "updated",
+    "wps"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "updated": {
+      "type": "string"
+    },
+    "wps": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "member",
+          "kind",
+          "attempts",
+          "per_attempt",
+          "source",
+          "source_note",
+          "ref",
+          "reason",
+          "set"
+        ],
+        "properties": {
+          "member": {
+            "enum": [
+              "wfe",
+              "wfs",
+              "wfc",
+              "pm"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "attempts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "jobs",
+              "reworks"
+            ],
+            "properties": {
+              "jobs": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "reworks": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "per_attempt": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tokens",
+              "member_calls",
+              "pm_calls",
+              "minutes"
+            ],
+            "properties": {
+              "tokens": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "member_calls": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "pm_calls": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "minutes": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "source": {
+            "enum": [
+              "default",
+              "history",
+              "pm"
+            ]
+          },
+          "source_note": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "ref": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "n",
+              "kind",
+              "member"
+            ],
+            "properties": {
+              "n": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string"
+              },
+              "member": {
+                "type": "string"
+              }
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "set": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

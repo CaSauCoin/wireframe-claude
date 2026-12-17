@@ -203,6 +203,11 @@ class GateTests(S2Case):
         self.ok("state", "set", "budget.caps.jobs", "3", "--reason", "c")
         self.assertIn("budget.caps.reworks", self.refuses(3, "gate", "pass", "G3", "--ledger-ref", ref))
         self.ok("state", "set", "budget.caps.reworks", "0", "--reason", "c")
+        err = self.refuses(3, "gate", "pass", "G3", "--ledger-ref", ref)          # S3: an estimate and three more caps
+        for part in ("WP-E1 has no estimate", "budget.caps.tokens", "budget.caps.pm_calls", "budget.caps.minutes"):
+            self.assertIn(part, err)
+        self.ok("estimate", "wp", "--all")
+        self.ok("estimate", "caps", "--reason", "suggested from the estimate")
         self.ok("gate", "pass", "G3", "--ledger-ref", ref)
 
     def test_a_waiver_skips_the_preconditions_but_not_the_reason_or_the_words(self):

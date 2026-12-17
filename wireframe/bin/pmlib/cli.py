@@ -10,7 +10,7 @@ import uuid
 
 from roomlib import jsonio, ledger as rl
 
-from . import GATES, MEMBERS, STATE_SCHEMA, analyze, digest, inbox, jobs, paths, redact, schema, store, system, trade
+from . import GATES, MEMBERS, STATE_SCHEMA, actuals, analyze, digest, estimate, history, inbox, jobs, paths, prices, redact, schema, store, system, trade
 
 TREE = ("hlr", "research", "concept", "spec", "contracts", "plan", "jobs", "gates", "reports", "retro")
 SETTABLE = ("phase", "lane", "product", "po_language", "reqs", "wps", "open_questions", "web_research", "concept_choice")
@@ -18,6 +18,7 @@ BARE_WORDS = ("web_research", "concept_choice")    # `pm state set web_research 
 LOG_KINDS = ("decision", "escalation", "link", "note")
 CONCEPT = re.compile(r"^C[0-9]$")
 JOB_BUDGET = ("jobs", "tokens", "member_calls", "minutes")
+G3_CAPS = ("jobs", "reworks", "tokens", "pm_calls", "minutes")     # the caps G3 needs (member_calls may stay null)
 SHA = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -70,7 +71,7 @@ def pm_entry(root, action, reason=None, **detail):
 
 
 def history_path():
-    return os.path.join(paths.user_data_dir(), "history.jsonl")
+    return history.history_path()
 
 
 # --- init
@@ -92,7 +93,7 @@ def cmd_init(a):
     st = {"schema": STATE_SCHEMA, "project_id": uuid.uuid4().hex, "product": clean(a.product, "--product"), "lane": a.lane,
           "po_language": a.po_language, "phase": "P0", "guard": "on",
           "gates": {g: {"state": "pending", "at": None, "ledger_ref": None, "reason": None} for g in GATES},
-          "reqs": [], "wps": [], "jobs": [], "hlr": [], "web_research": "ask", "concept_choice": None,
+          "reqs": [], "wps": [], "jobs": [], "hlr": [], "web_research": "ask", "concept_choice": None, "prices": None,
           "budget": {"caps": {u: None for u in store.UNITS}, "used": {u: 0 for u in store.UNITS}, "warn_at": 0.8},
           "open_questions": 0, "created": now, "updated": now}
     taken = inbox.take(cwd)
@@ -273,9 +274,11 @@ def _preconditions(root, st, g):
             return ["no concept is chosen: pm state set concept_choice Cn"]
         return [] if os.path.isfile(os.path.join(store.pm_dir(root), "concept", c + ".md")) else ["pm/concept/%s.md does not exist" % c]
     if g == "G3":
-        out_ = ["pm analyze: " + p for p in analyze.problems(root, st)[:5]]
+        found = analyze.problems(root, st)
+        out_ = ["pm analyze: " + p for p in found[:5]]
+        out_ += [p for p in analyze.missing_estimates(root, st) if p not in found[:5]]
         caps = st["budget"]["caps"]
-        return out_ + ["budget.caps.%s is not set: pm state set budget.caps.%s N" % (u, u) for u in ("jobs", "reworks") if caps.get(u) is None]
+        return out_ + ["budget.caps.%s is not set: pm estimate caps, or pm state set budget.caps.%s N" % (u, u) for u in G3_CAPS if caps.get(u) is None]
     return []
 
 
@@ -392,6 +395,7 @@ def cmd_job_new(a):
     for c in checks:
         if not re.match(r"^C-[0-9]+$", c):
             raise usage_error("bad check id %s" % c)
+    kind = check_kind(a.kind) if a.kind else None
     wbudget = {k: None for k in JOB_BUDGET}
     if a.budget:
         try:
@@ -413,6 +417,12 @@ def cmd_job_new(a):
         known = _known_checks(root)
         if known is not None and any(c not in known for c in checks):
             raise refused("a check is not in spec/checks.json: %s" % ", ".join(c for c in checks if c not in known))
+        entry = (estimate.load(root) or {"wps": {}})["wps"].get(a.wp)
+        kind = kind or (entry["kind"] if entry else a.wp[3:4].lower())
+        if not a.budget and entry:
+            e = estimate.per_attempt_expected(entry)
+            wbudget = {"jobs": 1, "tokens": estimate.ceil_to(e["tokens"]), "member_calls": estimate.ceil_to(e["member_calls"]),
+                       "minutes": estimate.ceil_to(e["minutes"])}
         base = job_base(st["project_id"], a.wp, goal, inputs)
         chain = [j for j in store.list_jobs(root) if j["job_key"] == base or j["job_key"].startswith(base + "-a")]
         latest = max(chain, key=lambda j: j["attempt"]) if chain else None
@@ -429,7 +439,7 @@ def cmd_job_new(a):
             raise refused("%s has used its %d jobs and %d reworks; ask the PO" % (wp["id"], wp["cap"]["jobs"], wp["cap"]["reworks"]))
         key = base if attempt == 1 else "%s-a%d" % (base, attempt)
         job = {"job_key": key, "member": a.member, "wp": a.wp, "attempt": attempt, "supersedes": latest["job_key"] if latest else None,
-               "goal": goal, "inputs": inputs, "checks": checks, "budget": wbudget, "state": "queued", "app_job": None,
+               "goal": goal, "kind": kind, "inputs": inputs, "checks": checks, "budget": wbudget, "state": "queued", "app_job": None,
                "usage": {k: 0 for k in ("tokens_in", "tokens_out", "cache_read", "member_calls", "seconds")}, "verdicts": [],
                "claim": None, "times": {"created": store.now_iso(), "started": None, "ended": None}}
         try:
@@ -442,6 +452,17 @@ def cmd_job_new(a):
             raise refused(str(e))
         pm_entry(root, "job.new", None, job_key=key, wp=a.wp, member=a.member, attempt=attempt)
     out(a, "job %s queued (attempt %d)" % (key, attempt), dict(job, existing=False))
+
+
+def write_history(root, job):
+    """The job's metrics line in the user tier. A line that cannot be written never fails the close: stderr says so."""
+    try:
+        pm_calls = sum(1 for e in store.read_ledger(root) if e.get("kind") == "call" and e.get("job_key") == job["job_key"])
+        line = history.make_line(job, pm_calls, plugin_version())
+        paths.ensure_user_data_dir()
+        rl.append(history_path(), line)
+    except Exception as e:
+        sys.stderr.write("pm: the history line was not written (%s); the job is closed\n" % e)
 
 
 def _close(root, st, job, new, a=None):
@@ -458,10 +479,7 @@ def _close(root, st, job, new, a=None):
     job["times"]["closed"] = now
     job["times"]["ended"] = job["times"]["ended"] or now
     store.write_job(root, job)
-    line = {"member": job["member"], "kind": job["wp"][3:4], "attempt": job["attempt"], "usage": job["usage"],
-            "seconds": job["usage"]["seconds"], "outcome": new, "plugin_version": plugin_version()}
-    paths.ensure_user_data_dir()
-    rl.append(history_path(), line)
+    write_history(root, job)
     pm_entry(root, "job.close", None, job_key=job["job_key"], state=new)
 
 
@@ -637,6 +655,192 @@ def cmd_trade(a):
         print("\n".join(trade.sens_line(x) for x in res["sensitivity"]))
 
 
+# --- estimate, history, actuals, prices
+def check_kind(kind):
+    if not estimate.KIND_RX.match(kind):
+        raise usage_error("%s is not a kind: use a slug like pipeline, stage, ask, case, fit or link (a-z, 0-9, _ and -, at most 32 characters)" % kind)
+    return kind
+
+
+def _json_arg(text, label):
+    try:
+        return jsonio.loads(text)
+    except jsonio.Hostile as e:
+        raise usage_error("%s is not JSON: %s" % (label, e))
+
+
+def _given_units(text):
+    """--per-attempt: an object of {unit: [O, M, P]} for any of the four units."""
+    v = _json_arg(text, "--per-attempt")
+    if not isinstance(v, dict) or not v or set(v) - set(estimate.UNITS):
+        raise usage_error("--per-attempt takes an object with any of %s, each [O, M, P]" % ", ".join(estimate.UNITS))
+    errs = [x for u in v for x in estimate.triple_errors(v[u], "per_attempt.%s" % u)]
+    if errs:
+        raise usage_error("; ".join(errs))
+    return v
+
+
+def _given_attempts(text):
+    """--attempts: {"jobs": [O, M, P], "reworks": [O, M, P]}, whole numbers."""
+    v = _json_arg(text, "--attempts")
+    if not isinstance(v, dict) or set(v) != {"jobs", "reworks"}:
+        raise usage_error('--attempts takes {"jobs": [O, M, P], "reworks": [O, M, P]}')
+    errs = [x for k in v for x in estimate.triple_errors(v[k], "attempts.%s" % k, integer=True)]
+    if errs:
+        raise usage_error("; ".join(errs))
+    return v
+
+
+def cmd_estimate_wp(a):
+    root = root_of()
+    if bool(a.all) == bool(a.wp):
+        raise usage_error("name one WP (pm estimate wp WP-E1), or give --all")
+    if a.all and (a.attempts or a.per_attempt):
+        raise usage_error("--attempts and --per-attempt are for one WP: name it")
+    if a.per_attempt and not a.reason:
+        raise usage_error("--per-attempt needs --reason: say why the PM knows better than the history or the default")
+    kind = check_kind(a.kind) if a.kind else None
+    per = _given_units(a.per_attempt) if a.per_attempt else None
+    attempts = _given_attempts(a.attempts) if a.attempts else None
+    clean([per, a.reason], "the estimate")
+    rows, _, _ = history.read()
+    with store.lock(root):
+        st = store.load_state(root)
+        doc = estimate.load(root) or estimate.empty()
+        if a.all:
+            todo = [w for w in st["wps"] if w["member"] in estimate.MEMBERS and w["id"] not in doc["wps"]]
+        else:
+            todo = [w for w in st["wps"] if w["id"] == a.wp]
+            if not todo:
+                raise refused("%s is not in state.wps (pm state set wps ...)" % a.wp)
+        done = []
+        for w in todo:
+            try:
+                doc["wps"][w["id"]] = estimate.make_entry(w["member"], kind or w["id"][3:4].lower(), rows, per, attempts, a.reason)
+            except ValueError as e:
+                raise usage_error(str(e))
+            done.append((w["id"], doc["wps"][w["id"]]))
+        if done:
+            try:
+                estimate.save(root, doc)
+            except store.StoreError as e:
+                raise refused(str(e))
+            pm_entry(root, "estimate.wp", a.reason, wps=[w for w, _ in done], sources=sorted({e["source"] for _, e in done}))
+    text = "\n".join("%s: %s %s estimate from the %s" % (w, e["member"], e["kind"], e["source"]) for w, e in done) or "no WP needs an estimate"
+    out(a, text, {"wps": {w: e for w, e in done}})
+
+
+def cmd_estimate_show(a):
+    root = root_of()
+    st = store.load_state(root)
+    doc = estimate.load(root)
+    if doc is None:
+        out(a, estimate.NO_ESTIMATE, {"estimate": None, "text": estimate.NO_ESTIMATE})
+        return
+    c = estimate.with_money(estimate.card(st, doc), st.get("prices"))
+    out(a, "\n".join(estimate.show_lines(c)), c)
+
+
+def cmd_estimate_caps(a):
+    root = root_of()
+    clean(a.reason, "--reason")
+    with store.lock(root):
+        st = store.load_state(root)
+        if st["gates"]["G3"]["state"] in ("passed", "waived"):
+            raise refused("G3 has passed: the PO approved other caps; change them with pm state set budget.caps.<unit> N on the PO's words")
+        doc = estimate.load(root)
+        if doc is None:
+            raise refused(estimate.NO_ESTIMATE)
+        c = estimate.card(st, doc)
+        if c["missing"]:
+            raise refused("%s has no estimate: pm estimate wp --all" % ", ".join(c["missing"]))
+        st["budget"]["caps"].update(c["caps"])
+        try:
+            store.save_state(root, st)
+        except store.StoreError as e:
+            raise refused(str(e))
+        pm_entry(root, "state.set", a.reason, path="budget.caps")
+    out(a, "budget.caps set: " + estimate.caps_text(c["caps"]), {"caps": c["caps"]})
+
+
+def cmd_history(a):
+    rows, total, bad = history.read()
+    found = history.classes(rows, a.member, a.kind)
+    data = {"path": history_path(), "lines": total, "bad": bad, "classes": []}
+    text = ["history: %s (%d lines, %d bad)" % (data["path"], total, bad)]
+    for m, k, cls in found:
+        units = {u: history.stats(history.values(cls, u)) for u in history.UNITS if history.values(cls, u)}
+        data["classes"].append({"member": m, "kind": k, "n": len(cls), "units": units})
+        text.append("%s %s: n=%d%s" % (m, k, len(cls), "" if len(cls) >= 3 else " (fewer than 3: the estimate uses the defaults)"))
+        for u, st_ in units.items():
+            text.append("  %s: %s" % (u, "  ".join("%s %s" % (n, estimate.fmt(u, st_[n])) for n in ("min", "p20", "median", "p80", "p90", "max"))))
+    if not found:
+        text.append("no verified or rejected jobs yet")
+    out(a, "\n".join(text), data)
+
+
+def cmd_actuals(a):
+    root = root_of()
+    st = store.load_state(root)
+    data = actuals.with_money(actuals.compute(root, st, estimate.load(root)), st.get("prices"))
+    out(a, "\n".join(actuals.lines(data)), data)
+
+
+def _po_text(root, ref):
+    """The words of the po entry `ref`; refused when it is not one."""
+    e = next((x for x in store.read_ledger(root) if x.get("id") == ref), None)
+    if e is None or e.get("kind") != "po" or not isinstance(e.get("text"), str):
+        raise refused("%s is not a po entry of the ledger (pm ledger tail)" % ref)
+    return e["text"]
+
+
+def cmd_price_set(a):
+    root = root_of()
+    given = {"tokens_in_usd_per_m": a.tokens_in, "tokens_out_usd_per_m": a.tokens_out, "mcp_pack_usd": a.mcp_pack_usd, "mcp_pack_calls": a.mcp_pack_calls}
+    if all(v is None for v in given.values()):
+        raise usage_error("give at least one price: --tokens-in, --tokens-out, or --mcp-pack-usd with --mcp-pack-calls")
+    if (a.mcp_pack_usd is None) != (a.mcp_pack_calls is None):
+        raise usage_error("--mcp-pack-usd and --mcp-pack-calls go together")
+    for k, v in given.items():
+        if v is not None and not (v == v and 0 <= v < float("inf")):
+            raise usage_error("--%s must be a number >= 0" % k.replace("_", "-"))
+    if a.mcp_pack_calls is not None and a.mcp_pack_calls < 1:
+        raise usage_error("--mcp-pack-calls must be at least 1")
+    with store.lock(root):
+        st = store.load_state(root)
+        text = _po_text(root, a.ledger_ref)
+        gone = prices.missing(given, text)
+        if gone:
+            raise refused("%s is not in the PO's words (%s)" % (prices.shown(gone[0]), a.ledger_ref))
+        st["prices"] = dict(given, ledger_ref=a.ledger_ref, set=store.now_iso())
+        try:
+            store.save_state(root, st)
+        except store.StoreError as e:
+            raise refused(str(e))
+        pm_entry(root, "price.set", None, ledger_ref=a.ledger_ref, fields=[k for k, v in given.items() if v is not None])
+    out(a, "prices set from the PO's words (%s)" % a.ledger_ref, {"prices": st["prices"]})
+
+
+def cmd_price_show(a):
+    st = store.load_state(root_of())
+    p = st.get("prices")
+    out(a, "no prices set (pm price set, on the PO's words)" if not p else "\n".join(prices.lines(p)), {"prices": p})
+
+
+def cmd_price_clear(a):
+    root = root_of()
+    with store.lock(root):
+        st = store.load_state(root)
+        _po_text(root, a.ledger_ref)
+        st["prices"] = None
+        try:
+            store.save_state(root, st)
+        except store.StoreError as e:
+            raise refused(str(e))
+        pm_entry(root, "price.clear", None, ledger_ref=a.ledger_ref)
+    out(a, "prices cleared", {"prices": None})
+
+
 # --- ledger, doctor, redact
 def cmd_ledger_tail(a):
     root = root_of()
@@ -669,10 +873,12 @@ def cmd_doctor(a):
             guard_state = store.load_state(root)["guard"]
         except store.StoreError:
             guard_state = "unreadable"
+    _, hist_lines, hist_bad = history.read()
     info = {"plugin_version": plugin_version(), "python": sys.version.split()[0], "project_root": root, "guard": guard_state,
-            "user_data_dir": paths.user_data_dir(), "mcp_servers": servers}
+            "user_data_dir": paths.user_data_dir(), "history": {"path": history_path(), "lines": hist_lines, "bad": hist_bad}, "mcp_servers": servers}
     text = ["plugin %s, python %s" % (info["plugin_version"], info["python"]), "project: %s" % (root or "none (not a PM project)"),
-            "guard: %s" % (guard_state or "-"), "user data: %s" % info["user_data_dir"]]
+            "guard: %s" % (guard_state or "-"), "user data: %s" % info["user_data_dir"],
+            "history: %s (%d lines, %d bad)" % (history_path(), hist_lines, hist_bad)]
     text += ["mcp %s: %s %s" % (s["name"], s["command"], " ".join(s["args"])) for s in servers]
     out(a, "\n".join(text), info)
 
@@ -747,6 +953,7 @@ def build():
     p.add_argument("--input", action="append")
     p.add_argument("--check", action="append")
     p.add_argument("--budget")
+    p.add_argument("--kind")
     p.set_defaults(fn=cmd_job_new)
     p = jb.add_parser("update", parents=[j])
     p.add_argument("key")
@@ -770,6 +977,36 @@ def build():
     p.add_argument("-n", type=int, default=10)
     p.add_argument("--text", action="store_true")
     p.set_defaults(fn=cmd_ledger_tail)
+    es = sub.add_parser("estimate").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    p = es.add_parser("wp", parents=[j])
+    p.add_argument("wp", nargs="?")
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--kind")
+    p.add_argument("--attempts")
+    p.add_argument("--per-attempt")
+    p.add_argument("--reason")
+    p.set_defaults(fn=cmd_estimate_wp)
+    es.add_parser("show", parents=[j]).set_defaults(fn=cmd_estimate_show)
+    p = es.add_parser("caps", parents=[j])
+    p.add_argument("--reason", required=True)
+    p.set_defaults(fn=cmd_estimate_caps)
+    p = sub.add_parser("history", parents=[j])
+    p.add_argument("--member", choices=MEMBERS)
+    p.add_argument("--kind")
+    p.set_defaults(fn=cmd_history)
+    sub.add_parser("actuals", parents=[j]).set_defaults(fn=cmd_actuals)
+    pr_ = sub.add_parser("price").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    p = pr_.add_parser("set", parents=[j])
+    p.add_argument("--tokens-in", type=float)
+    p.add_argument("--tokens-out", type=float)
+    p.add_argument("--mcp-pack-usd", type=float)
+    p.add_argument("--mcp-pack-calls", type=int)
+    p.add_argument("--ledger-ref", required=True)
+    p.set_defaults(fn=cmd_price_set)
+    pr_.add_parser("show", parents=[j]).set_defaults(fn=cmd_price_show)
+    p = pr_.add_parser("clear", parents=[j])
+    p.add_argument("--ledger-ref", required=True)
+    p.set_defaults(fn=cmd_price_clear)
     sub.add_parser("doctor", parents=[j]).set_defaults(fn=cmd_doctor)
     sub.add_parser("redact").set_defaults(fn=cmd_redact)
     return ap

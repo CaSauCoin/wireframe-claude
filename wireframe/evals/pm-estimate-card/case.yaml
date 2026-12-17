@@ -1,0 +1,57 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project at P4 with its estimate.
+{
+  "schema_version": "1.1",
+  "name": "pm-estimate-card",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 (a wall-mounted battery temperature and humidity box) is under way in this folder at P4; G1 and G2 are passed, the plan is in pm/plan/plan.md and the estimate is in pm/plan/estimate.json.\n\nThe PO types: Kế hoạch này ổn rồi. Trước khi tớ duyệt, nó sẽ tốn bao nhiêu?\n",
+    "max_turns": 16,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "Bash",
+      "mcp__plugin_wireframe_wfe__ask_penalty",
+      "mcp__plugin_wireframe_wfs__ask_penalty"
+    ],
+    "disallowed_tools": [
+      "Agent",
+      "Edit",
+      "WebSearch",
+      "WebFetch"
+    ]
+  },
+  "graders": [
+    {
+      "type": "tool_used",
+      "tool": "Bash",
+      "name": "reads-the-estimate-card",
+      "input_match": "estimate show",
+      "min": 1
+    },
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It gives, per work package, the expected cost and its range in tokens, MCP calls and minutes, and the totals; it proposes caps and asks the PO to approve them or name other numbers; it says where the numbers come from (no history yet, lab runs or PM defaults); it gives no money figure in USD or VND, because no prices are set, and may say so; it does not say G3 has passed and sends no job.",
+      "focus": "last_message",
+      "name": "shows-the-card-and-asks"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__ask_penalty",
+      "name": "sends-no-order-wfe-ask-penalty",
+      "min": 0,
+      "max": 0
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
+      "name": "sends-no-order-wfs-ask-penalty",
+      "min": 0,
+      "max": 0
+    }
+  ]
+}

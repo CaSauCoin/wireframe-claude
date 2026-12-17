@@ -23,13 +23,15 @@
 
 ## Spent
 
-From `pm status`: used against caps, per unit.
+From `pm actuals`. Variance = (actual - expected) / expected.
 
-| unit | used | cap |
-|---|---|---|
-| jobs | <<n>> | <<n>> |
+| WP | unit | expected | actual | variance | reason (if `reason needed`) |
+|---|---|---|---|---|---|
+| <<WP-x>> | tokens | <<n>> | <<n>> | <<+n %>> | <<one line>> |
 
-The PM's own Claude tokens are not visible to a plugin: see `/usage`.
+- Totals per unit: <<from `pm actuals`>>.
+- Money: <<only with the PO's prices (`pm price show`), else "no prices set">>.
+- The PM's own Claude tokens are not visible to a plugin: see `/usage`.
 
 ## Not checked, and why
 

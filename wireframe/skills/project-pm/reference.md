@@ -55,16 +55,22 @@ Call: `"${CLAUDE_PLUGIN_ROOT}/bin/pm" <command>`. Exit codes: 0 ok, 2 usage, 3 r
 | `state set` | `<path> <json> --reason R`. Settable: `phase`, `lane`, `product`, `po_language`, `reqs`, `wps`, `open_questions`, `budget.caps`, `web_research` (`yes\|no\|ask`), `concept_choice` (`C1`...). Gates, guard, jobs and `budget.used` are not settable |
 | `log` | `decision\|escalation\|link\|note --text T [--wp WP] [--ledger-ref ID]`. Text at most 2000 characters |
 | `gate open` | `Gn [--reason R]`. Allowed from any state: G4 is opened again for each decision |
-| `gate pass` | `Gn --ledger-ref <po id> [--reason R]`. Checks the preconditions: G1 no REQ `open` and `reqs` not empty; G2 `concept_choice` set and `concept/<Cn>.md` exists; G3 `pm analyze` clean and `budget.caps.jobs` and `.reworks` set. Writes `gates/Gn-NN.md` |
+| `gate pass` | `Gn --ledger-ref <po id> [--reason R]`. Checks the preconditions: G1 no REQ `open` and `reqs` not empty; G2 `concept_choice` set and `concept/<Cn>.md` exists; G3 `pm analyze` clean, every member WP has an estimate, and the caps `jobs`, `reworks`, `tokens`, `pm_calls`, `minutes` set. Writes `gates/Gn-NN.md` |
 | `gate waive` | `Gn --ledger-ref <po id> --reason R`. Skips the preconditions |
 | `gate fail` | `Gn [--ledger-ref ID] --reason R` |
 | `analyze` | `[--json]`. Exit 0 prints `clean`; exit 3 lists problems: checks file missing or invalid; a `must` REQ with no check; a check naming an unknown REQ; a check no WP serves (`check.req` in `wp.reqs` and same member); a WP with no REQs, an unknown dependency or a cycle; REQ ids in `state.reqs` and in `spec/requirements.md` differ |
 | `system check` / `system render` | `Cn`. 2 to 40 blocks, at most 80 links, unique ids, no dangling or self links, no orphan block. `render` fills the markers `<!-- system:begin -->` and `<!-- system:end -->` in `concept/Cn.md` |
 | `trade` | `[--json]`. Checks `concept/trade.json`; fills the `<!-- trade:begin -->` and `<!-- trade:end -->` markers in `concept/trade-study.md` with totals, leader and sensitivity |
-| `job new` | `--member wfe\|wfs --wp WP --goal G [--input ref[=sha256]] [--check C-n] [--budget JSON]`. Refused before G3 and past a cap. The same inputs return the existing job |
+| `job new` | `--member wfe\|wfs --wp WP --goal G [--kind K] [--input ref[=sha256]] [--check C-n] [--budget JSON]`. Refused before G3 and past a cap, and when used + this job's budget would pass a cap of tokens, member calls or minutes. Without `--budget`: the WP's expected cost per attempt. The same inputs return the existing job |
 | `job update` | `<key> [--state S] [--app-job ID] [--claim TEXT]`. States only move forward |
 | `job verdict` | `<key> --check C-n --claimed JSON --measured JSON --tool T`. Verdict: confirmed, overstated, contradicted, unmeasurable |
 | `job close` | `<key> --state verified\|rejected\|failed\|cancelled`. `verified` needs every check `confirmed` |
+| `estimate wp` | `<WP> [--kind K] [--attempts JSON] [--per-attempt JSON --reason R]` or `--all [--kind K]` (every member WP with no entry). From the history when n >= 3, else the defaults. `--per-attempt` needs `--reason` (source `pm`). Kind: `^[a-z][a-z0-9_-]{0,31}$`, for example `pipeline`, `stage`, `ask`, `case`, `fit`, `link` |
+| `estimate show` | `[--json]`. Read-only. Expected (PERT, `(O + 4M + P) / 6`) and range per WP, totals, suggested caps (the sums of the pessimistic values), the source, money only with prices |
+| `estimate caps` | `--reason R`. Sets `budget.caps` to the suggested caps. Refused after G3 has passed |
+| `history` | `[--member wfe\|wfs] [--kind K] [--json]`. Read-only. n, and per unit per attempt min, p20, median, p80, p90, max |
+| `actuals` | `[--json]`. Read-only. Per WP: expected, actual, variance; `reason needed` past 25 %; `open` for a WP not closed |
+| `price set` | `[--tokens-in X] [--tokens-out Y] [--mcp-pack-usd Z --mcp-pack-calls N] --ledger-ref <po id>`. Each number must be in that PO entry's words, else exit 3. `price show [--json]`; `price clear --ledger-ref <po id>` |
 | `ledger tail` | `[-n N] [--text]` |
 | `guard on\|off` | `off` needs `--ledger-ref <po id>` |
 | `doctor`, `redact` | Setup report; redacts stdin |
@@ -80,7 +86,7 @@ pm/
   research/analysis.md   the analysis of the HLR; research/sources.md the URLs and dates
   concept/Cn.md, Cn.system.json, trade.json, trade-study.md, decision.md
   spec/requirements.md   REQs in EARS form + the Clarifications log; spec/checks.json the checks as data
-  plan/plan.md, plan/risks.md
+  plan/plan.md, plan/risks.md, plan/estimate.json (written by pm estimate only)
   jobs/<job_key>.json    one per attempt (pm job)
   gates/Gn-NN.md         one per pass, waive or fail (pm gate)
   reports/NN.md, retro/NN.md, meeting-request-NN.md
@@ -90,6 +96,8 @@ Shapes:
 - `spec/checks.json`: an array of `{id: "C-1", req: "REQ-2", metric, comparator (<= < >= > == in_range), value, unit, tolerance?, member (wfe|wfs|wfc), tool, field}`.
 - `state.reqs`: `[{id: "REQ-1", state: must|assumed|open|met|at_risk|not_met|not_checked, check: "C-1"|null, impact?: high|low}]`.
 - `state.wps`: `[{id: "WP-M1", member: wfe|wfs|wfc|pm, state, depends: [], reqs: ["REQ-3"], cap: {jobs, reworks}, attempts: 0}]`. WP ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` the PM's own. No firmware WP until WireFrameCode exists.
+- `plan/estimate.json`: `{schema: 1, updated, wps: {"WP-E1": {member, kind, attempts: {jobs: [O,M,P], reworks: [O,M,P]}, per_attempt: {tokens, member_calls, pm_calls, minutes: each [O,M,P]}, source: default|history|pm, source_note, ref, reason, set}}}`. Each triple: numbers >= 0, `O <= M <= P`. Default attempts: jobs `[1,1,1]`, reworks `[0,1,2]`. A `pm` WP: attempts `[0,0,0]`, and only `pm_calls` and `minutes`.
+- `state.prices`: `null`, or `{tokens_in_usd_per_m, tokens_out_usd_per_m, mcp_pack_usd, mcp_pack_calls, ledger_ref, set}` (set from the PO's words).
 - `budget.caps`: `{jobs, reworks, tokens, member_calls, pm_calls, minutes}`, each a number or null.
 - Plan table: `id / owner / REQs / gist / done-when / depends / cap / state`. States: `planned`, `sent`, `checking`, `rework`, `verified`, `blocked`, `waiting_po`, `dropped`.
 

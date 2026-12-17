@@ -5,7 +5,7 @@ Cut the chosen concept into work packages (WPs) with checks and a budget. G3 is 
 ## Inputs
 - `pm/concept/decision.md` and the chosen `Cn.md` (Fast Lane: the PO's change).
 - `pm/spec/requirements.md`, `state.reqs`.
-- `templates/plan.md`, `templates/risks.md`.
+- `templates/plan.md`, `templates/risks.md`, `templates/estimate.md`.
 
 ## Steps
 1. List the WPs. Ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` yours. No firmware WP: firmware needs stay in the requirements' `FW-<n>` lines.
@@ -18,17 +18,22 @@ Cut the chosen concept into work packages (WPs) with checks and a budget. G3 is 
 8. Write `pm/plan/risks.md` from `templates/risks.md`:
    - a pre-mortem: Tigers (real threats), Paper Tigers (look scary, are not), Elephants (big and unspoken);
    - an FMEA-lite table: failure, severity, likelihood, detectability, score S x L x D, response.
-9. Set the budget caps: `pm state set budget.caps '{"jobs":6,"reworks":6,"tokens":null,"member_calls":null,"pm_calls":null,"minutes":null}' --reason R`. A number for a unit comes from the plan's expectation, with "PM default" as its source. Never invent a USD price.
+9. Estimate the cost. The source of every number is `pm estimate`:
+   - `pm estimate wp --all --kind <kind>` writes an entry for every member WP. Kinds: `pipeline` (a WFE `/pipeline run`), `stage`, `ask`, `case`, `fit`, `link`. Or one WP at a time: `pm estimate wp WP-x --kind <kind>`.
+   - Where you know better than the history or the default, add `--per-attempt '<json>' --reason "<why>"`. The reason says why in one line.
+   - `pm estimate show` prints the card: expected cost and range per WP, the totals, the suggested caps, the source.
+   - `pm estimate caps --reason "suggested from the estimate"` sets the caps `jobs, reworks, tokens, member_calls, pm_calls, minutes`.
+   - Never invent a USD price. Money appears only when the PO gave prices (`pm price set`, on the PO's words).
 10. Run `pm analyze`. Fix every problem it lists until it prints `clean`.
 11. `pm state set phase P4` at the start.
 
 ## Output
 - `pm/plan/plan.md`, `pm/plan/risks.md`, `pm/spec/checks.json`.
-- `state.wps`, `state.budget.caps`.
+- `pm/plan/estimate.json` (written by `pm estimate`), `state.wps`, `state.budget.caps`.
 
 ## Exit
-- `pm gate open G3`. Show the PO the WPs, the budget caps and the top risks. Wait.
-- On the PO's words: `pm gate pass G3 --ledger-ref <id>`. It refuses while `pm analyze` is not clean or the job and rework caps are null.
+- `pm gate open G3`. Show the PO the WPs, the top risks and the estimate card (`templates/estimate.md`, from `pm estimate show`) with the caps you propose. Wait.
+- On the PO's words: `pm gate pass G3 --ledger-ref <id>`. It refuses while `pm analyze` is not clean, a member WP has no estimate, or a cap of `jobs`, `reworks`, `tokens`, `pm_calls` or `minutes` is null. `pm gate open G3` lists what is missing. If the PO names other caps: `pm state set budget.caps '{...}' --reason "PO said"`.
 - After G3, write WireFrameEDA's brief: `write_brief {requirement}` with the electronics REQs as numbered `MUST:`, `ASSUMED:` and `OPEN:` lines (numbers, units, every connector with its edge). Never `summary`: the architecture is the member's.
 - Check it with `read_design` and `pipeline_status` (the `brief` gate). Log it: `pm log note --text "brief written"`.
 - Next: `phases/execute.md`.

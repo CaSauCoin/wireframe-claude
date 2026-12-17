@@ -4,6 +4,7 @@ Tell the PO where each requirement stands. G5 is the exit.
 
 ## Inputs
 - `pm status --json` (REQs, WPs, budget used against caps).
+- `pm actuals` (estimate against actual, per WP).
 - `pm/jobs/*.json` (verdicts).
 - `templates/report.md`.
 
@@ -14,10 +15,15 @@ Tell the PO where each requirement stands. G5 is the exit.
    - each REQ: met, at risk, not met or not checked, with the number and its source;
    - what changed in each app;
    - decisions waiting;
-   - what was spent;
+   - what was spent (step 3);
    - what was not checked, and why;
    - the next step.
-3. The spend comes from `pm status` (used against caps, per unit). Never estimate it in your head. The PM's own Claude tokens are not visible to a plugin: say so and point to `/usage`.
+3. The spend comes from `pm actuals`. Never estimate it in your head.
+   - Table: WP, expected, actual, variance, per unit (tokens, MCP calls, minutes).
+   - Each row marked `reason needed` (a unit past 25 % either way) gets a one-line reason. Take it from the jobs and the ledger. If you do not know it, say so.
+   - A WP marked `open` is not judged yet.
+   - Money only if `pm price show` has the PO's prices. Else say "no prices set".
+   - The PM's own Claude tokens are not visible to a plugin: say so and point to `/usage`.
 4. Tell the PO in the PO's language. Explain what each number means for the product. Do not just list.
 5. `pm gate open G5`. Wait.
 6. `pm state set phase P7` at the start.

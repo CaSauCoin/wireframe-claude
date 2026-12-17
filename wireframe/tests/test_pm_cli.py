@@ -65,6 +65,10 @@ class CliCase(common.TempCase):
         for u in ("jobs", "reworks"):
             if caps[u] is None:
                 self.ok("state", "set", "budget.caps." + u, "50", "--reason", "caps for the test")
+        for u, n in (("tokens", "1000000000"), ("pm_calls", "100000"), ("minutes", "100000")):      # G3 needs these caps too
+            if caps[u] is None:
+                self.ok("state", "set", "budget.caps." + u, n, "--reason", "caps for the test")
+        self.ok("estimate", "wp", "--all")                                                           # and an estimate for each member WP
         self.ok("gate", "open", "G3")
         self.ok("gate", "pass", "G3", "--ledger-ref", self.say("approved, go"))
 
@@ -337,8 +341,9 @@ class JobTests(CliCase):
         lines = read(hist).splitlines()
         self.assertEqual(len(lines), 1)
         row = json.loads(lines[0])
-        self.assertEqual((row["member"], row["kind"], row["attempt"], row["outcome"]), ("wfe", "E", 1, "failed"))
-        self.assertEqual(set(row["usage"]), {"tokens_in", "tokens_out", "cache_read", "member_calls", "seconds"})
+        self.assertEqual((row["member"], row["kind"], row["wp_type"], row["attempt"], row["outcome"]), ("wfe", "e", "E", 1, "failed"))
+        self.assertEqual(set(row), {"v", "t", "member", "kind", "wp_type", "attempt", "tokens_in", "tokens_out", "cache_read", "member_calls",
+                                    "pm_calls", "seconds", "outcome", "plugin_version"})
         self.assertIn("plugin_version", row)
         for word in ("Zebra", "proj", self.tmp, k):
             self.assertNotIn(word, lines[0])

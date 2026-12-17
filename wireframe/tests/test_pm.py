@@ -15,12 +15,12 @@ CUES = ["design me", "design meeting", "new design", "new circuit", "design a ",
 PHASES = ["preflight", "discover", "clarify", "concept", "plan", "execute", "integrate", "report", "retro"]
 FILES = (["SKILL.md", "reference.md"]
          + ["phases/%s.md" % p for p in PHASES]
-         + ["templates/%s.md" % n for n in ("requirements", "plan", "report", "analysis", "concept", "trade-study", "risks",
+         + ["templates/%s.md" % n for n in ("requirements", "plan", "report", "estimate", "analysis", "concept", "trade-study", "risks",
                                             "retro", "decision", "meeting-request", "constitution")]
-         + ["examples/sk1-analysis.md", "examples/sk1-requirements.md", "examples/sk1-concepts.md"]
+         + ["examples/sk1-analysis.md", "examples/sk1-requirements.md", "examples/sk1-concepts.md", "examples/sk1-estimate.md"]
          + ["prompts/work-order.md", "prompts/rework.md", "prompts/research-brief.md"])
 CASES = ["pm-intake-asks-po-only", "pm-verify-not-trust", "pm-report-cites-sources", "pm-conflict-goes-to-po", "pm-cap-asks-first",
-         "pm-discover", "pm-clarify-loop", "pm-concept"]
+         "pm-discover", "pm-clarify-loop", "pm-concept", "pm-estimate-card"]
 PMBIN = os.path.join(common.PLUGIN, "bin", "pm")
 
 

@@ -4,7 +4,7 @@ import re
 
 from roomlib import jsonio
 
-from . import schema, store
+from . import estimate, schema, store
 
 REQ_ROW = re.compile(r"^\s*\|\s*(REQ-[0-9]+)\b")
 
@@ -50,6 +50,16 @@ def _in_cycle(wid, deps):
     return False
 
 
+def missing_estimates(root, st):
+    """One problem per wfe or wfs WP with no entry in plan/estimate.json (or one when the file is not sound)."""
+    try:
+        doc = estimate.load(root)
+    except store.StoreError as e:
+        return [str(e)]
+    have = (doc or {}).get("wps", {})
+    return ["%s has no estimate (pm estimate wp %s)" % (w["id"], w["id"]) for w in st["wps"] if w["member"] in ("wfe", "wfs") and w["id"] not in have]
+
+
 def problems(root, st):
     out = []
     reqs, wps = st["reqs"], st["wps"]
@@ -79,6 +89,8 @@ def problems(root, st):
                 out.append("%s depends on %s, which is not a WP" % (w["id"], d))
         if _in_cycle(w["id"], deps):
             out.append("%s is part of a dependency cycle" % w["id"])
+    if st["phase"] >= "P4":
+        out += missing_estimates(root, st)
     in_file = set()
     path = os.path.join(store.pm_dir(root), "spec", "requirements.md")
     try:

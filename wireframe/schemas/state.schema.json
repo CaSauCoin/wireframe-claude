@@ -536,6 +536,57 @@
     },
     "updated": {
       "type": "string"
+    },
+    "prices": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "tokens_in_usd_per_m",
+        "tokens_out_usd_per_m",
+        "mcp_pack_usd",
+        "mcp_pack_calls",
+        "ledger_ref",
+        "set"
+      ],
+      "properties": {
+        "tokens_in_usd_per_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tokens_out_usd_per_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mcp_pack_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mcp_pack_calls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "ledger_ref": {
+          "type": "string"
+        },
+        "set": {
+          "type": "string"
+        }
+      }
     }
   }
 }
