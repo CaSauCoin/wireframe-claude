@@ -1,0 +1,504 @@
+{
+  "$comment": "pm/state.json, written only by bin/pm",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "project_id",
+    "product",
+    "lane",
+    "po_language",
+    "phase",
+    "guard",
+    "gates",
+    "reqs",
+    "wps",
+    "jobs",
+    "budget",
+    "open_questions",
+    "created",
+    "updated"
+  ],
+  "properties": {
+    "schema": {
+      "const": "pm-state/1"
+    },
+    "project_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "product": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "lane": {
+      "enum": [
+        "full",
+        "fast"
+      ]
+    },
+    "po_language": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "phase": {
+      "enum": [
+        "P0",
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8"
+      ]
+    },
+    "guard": {
+      "enum": [
+        "on",
+        "off"
+      ]
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "G1",
+        "G2",
+        "G3",
+        "G4",
+        "G5"
+      ],
+      "properties": {
+        "G1": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "at",
+            "ledger_ref",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "open",
+                "passed",
+                "waived",
+                "failed"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ledger_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "G2": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "at",
+            "ledger_ref",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "open",
+                "passed",
+                "waived",
+                "failed"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ledger_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "G3": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "at",
+            "ledger_ref",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "open",
+                "passed",
+                "waived",
+                "failed"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ledger_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "G4": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "at",
+            "ledger_ref",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "open",
+                "passed",
+                "waived",
+                "failed"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ledger_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "G5": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "at",
+            "ledger_ref",
+            "reason"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "pending",
+                "open",
+                "passed",
+                "waived",
+                "failed"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ledger_ref": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "reqs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "state",
+          "check"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^REQ-[0-9]+$"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "assumed",
+              "must",
+              "met",
+              "at_risk",
+              "not_met",
+              "not_checked"
+            ]
+          },
+          "check": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^C-[0-9]+$"
+          }
+        }
+      }
+    },
+    "wps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "member",
+          "state",
+          "depends",
+          "cap",
+          "attempts"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^WP-[EMLFP][0-9]+$"
+          },
+          "member": {
+            "enum": [
+              "wfe",
+              "wfs",
+              "wfc",
+              "pm"
+            ]
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "sent",
+              "checking",
+              "rework",
+              "verified",
+              "blocked",
+              "waiting_po",
+              "dropped"
+            ]
+          },
+          "depends": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cap": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "jobs",
+              "reworks"
+            ],
+            "properties": {
+              "jobs": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reworks": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caps",
+        "used",
+        "warn_at"
+      ],
+      "properties": {
+        "caps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "jobs",
+            "reworks",
+            "tokens",
+            "member_calls",
+            "pm_calls",
+            "minutes"
+          ],
+          "properties": {
+            "jobs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "reworks": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "member_calls": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "pm_calls": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "minutes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "used": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "jobs",
+            "reworks",
+            "tokens",
+            "member_calls",
+            "pm_calls",
+            "minutes"
+          ],
+          "properties": {
+            "jobs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "reworks": {
+              "type": "number",
+              "minimum": 0
+            },
+            "tokens": {
+              "type": "number",
+              "minimum": 0
+            },
+            "member_calls": {
+              "type": "number",
+              "minimum": 0
+            },
+            "pm_calls": {
+              "type": "number",
+              "minimum": 0
+            },
+            "minutes": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        "warn_at": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "open_questions": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "created": {
+      "type": "string"
+    },
+    "updated": {
+      "type": "string"
+    }
+  }
+}

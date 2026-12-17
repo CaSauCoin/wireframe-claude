@@ -1,0 +1,251 @@
+{
+  "$comment": "pm/jobs/<job_key>.json, written only by bin/pm and the hooks",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "job_key",
+    "member",
+    "wp",
+    "attempt",
+    "supersedes",
+    "goal",
+    "inputs",
+    "checks",
+    "budget",
+    "state",
+    "app_job",
+    "usage",
+    "verdicts",
+    "claim",
+    "times"
+  ],
+  "properties": {
+    "job_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}(-a[0-9]+)?$"
+    },
+    "member": {
+      "enum": [
+        "wfe",
+        "wfs",
+        "wfc"
+      ]
+    },
+    "wp": {
+      "type": "string",
+      "pattern": "^WP-[EMLFP][0-9]+$"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "supersedes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "goal": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ref",
+          "sha256"
+        ],
+        "properties": {
+          "ref": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^C-[0-9]+$"
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobs",
+        "tokens",
+        "member_calls",
+        "minutes"
+      ],
+      "properties": {
+        "jobs": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "member_calls": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "minutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "state": {
+      "enum": [
+        "queued",
+        "working",
+        "input_required",
+        "completed",
+        "failed",
+        "cancelled",
+        "verified",
+        "rejected"
+      ]
+    },
+    "app_job": {
+      "type": [
+        "string",
+        "integer",
+        "null"
+      ]
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tokens_in",
+        "tokens_out",
+        "cache_read",
+        "member_calls",
+        "seconds"
+      ],
+      "properties": {
+        "tokens_in": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tokens_out": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cache_read": {
+          "type": "number",
+          "minimum": 0
+        },
+        "member_calls": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check",
+          "claimed",
+          "measured",
+          "tool",
+          "verdict",
+          "at"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "pattern": "^C-[0-9]+$"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "confirmed",
+              "overstated",
+              "contradicted",
+              "unmeasurable"
+            ]
+          },
+          "at": {
+            "type": "string"
+          },
+          "claimed": {},
+          "measured": {}
+        }
+      }
+    },
+    "claim": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 4000
+    },
+    "times": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "created",
+        "started",
+        "ended"
+      ],
+      "properties": {
+        "created": {
+          "type": "string"
+        },
+        "started": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ended": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "closed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

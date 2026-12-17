@@ -1,5 +1,5 @@
 """The plugin's hooks: dispatch by event. Every hook does nothing unless <cwd>/room.json exists and
-parses. PreToolUse fails closed (a deny with the reason); the others log a failure and let the
+parses (or the folder is a PM project: pmlib/hooks.py). PreToolUse fails closed (a deny with the reason); the others log a failure and let the
 session go on."""
 import json
 import os
@@ -119,7 +119,9 @@ def run_event(raw, hint=None):
         event = ev.get("hook_event_name") or hint
         handler = HANDLERS.get(event)
         cfg = _load(ev)
-        if cfg is None or handler is None:
+        if cfg is None:
+            return _project(event, ev)
+        if handler is None:
             return None
         return handler(ev, cfg)
     except Exception as e:
@@ -129,6 +131,24 @@ def run_event(raw, hint=None):
                 return _deny("the room's guard failed (%s): refused" % type(e).__name__)
             return None
         sys.stderr.write("room hook %s failed: %s\n" % (event, type(e).__name__))
+        return None
+
+
+def _project(event, ev):
+    """The hook in a project folder (one with pm/state.json, never a room): bin/pmlib/hooks.py. A PreToolUse that fails is denied."""
+    try:
+        from pmlib import hooks as pm_hooks, paths as pm_paths
+        root = pm_paths.find_project(ev.get("cwd"))
+    except Exception:
+        return None
+    if root is None or event not in pm_hooks.HANDLERS:
+        return None
+    try:
+        return pm_hooks.run(event, ev, root)
+    except Exception as e:
+        if event == "PreToolUse":
+            return _deny("the project guard failed (%s): refused" % type(e).__name__)
+        sys.stderr.write("pm hook %s failed: %s\n" % (event, type(e).__name__))
         return None
 
 

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""pm: the project PM's state, gates, jobs and ledger. The model calls it instead of editing pm/*.json. See bin/pmlib/cli.py."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from pmlib import cli  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(cli.main(sys.argv))

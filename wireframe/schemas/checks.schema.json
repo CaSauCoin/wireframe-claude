@@ -1,0 +1,75 @@
+{
+  "$comment": "pm/spec/checks.json: the acceptance checks as data",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "id",
+      "req",
+      "metric",
+      "comparator",
+      "value",
+      "unit",
+      "member",
+      "tool",
+      "field"
+    ],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^C-[0-9]+$"
+      },
+      "req": {
+        "type": "string",
+        "pattern": "^REQ-[0-9]+$"
+      },
+      "metric": {
+        "type": "string",
+        "minLength": 1
+      },
+      "comparator": {
+        "enum": [
+          "<=",
+          "<",
+          ">=",
+          ">",
+          "==",
+          "in_range"
+        ]
+      },
+      "value": {
+        "type": [
+          "number",
+          "array"
+        ],
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "unit": {
+        "type": "string"
+      },
+      "tolerance": {
+        "type": "number",
+        "minimum": 0
+      },
+      "member": {
+        "enum": [
+          "wfe",
+          "wfs",
+          "wfc"
+        ]
+      },
+      "tool": {
+        "type": "string",
+        "minLength": 1
+      },
+      "field": {
+        "type": "string"
+      }
+    }
+  }
+}
