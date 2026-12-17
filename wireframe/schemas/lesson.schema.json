@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A lesson (the fields parsed back from lessons/<state>/L-<n>.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "rule", "state", "kind", "applies", "members", "evidence", "why", "project", "proposed", "adopted", "retired", "ledger_ref", "reason"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^L-[0-9]+$"},
+    "rule": {"type": "string", "minLength": 1, "maxLength": 200},
+    "state": {"enum": ["proposed", "adopted", "retired"]},
+    "kind": {"enum": ["estimate", "check", "brief", "ask", "order"]},
+    "applies": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"enum": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]}},
+    "members": {"type": "array", "maxItems": 3, "items": {"enum": ["wfe", "wfs", "wfc"]}},
+    "evidence": {"type": "string", "minLength": 1, "maxLength": 300},
+    "why": {"type": "string", "minLength": 1, "maxLength": 300},
+    "project": {"type": "string", "minLength": 1},
+    "proposed": {"type": "string", "minLength": 1},
+    "adopted": {"type": ["string", "null"]},
+    "retired": {"type": ["string", "null"]},
+    "ledger_ref": {"type": ["string", "null"]},
+    "reason": {"type": ["string", "null"], "maxLength": 300}
+  }
+}

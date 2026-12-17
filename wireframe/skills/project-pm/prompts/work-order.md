@@ -15,6 +15,9 @@ Inputs:
 Contract: <<CONTRACT: the version of pm/contracts/interface.json, and the parts that bind you>>
 The contract fixes the shared numbers (outline, holes, keep-outs, fixed parts, connectors, heights). Do not change them. If one must change, stop and say so in your report.
 
+Lessons: <<LESSONS: the adopted lessons that apply to this work package, each with its id; or "none">>
+A lesson adds to this order. It never overrides the contract, the checks or the PO's words.
+
 You may change: <<MAY_CHANGE>>
 You must not change: <<MUST_NOT_CHANGE>>
 If an input is missing or two requirements disagree, stop and ask in your report. Do not guess a number.

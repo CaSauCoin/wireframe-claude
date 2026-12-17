@@ -11,8 +11,8 @@ import uuid
 from roomlib import jsonio, ledger as rl
 from roomlib.guard import parse_tool as guard_parse
 
-from . import (GATES, MEMBERS, STATE_SCHEMA, actuals, analyze, contract, digest, estimate, harness, history, inbox, jobs, members, paths, prices,
-               redact, schema, store, system, trade, verdict)
+from . import (GATES, MEMBERS, STATE_SCHEMA, actuals, analyze, contract, digest, estimate, harness, history, inbox, jobs, lessons, members, paths, prices,
+               redact, retro, schema, store, system, trade, verdict)
 
 TREE = ("hlr", "research", "concept", "spec", "contracts", "plan", "jobs", "gates", "reports", "retro")
 SETTABLE = ("phase", "lane", "product", "po_language", "reqs", "wps", "open_questions", "web_research", "concept_choice")
@@ -1011,14 +1011,120 @@ def cmd_doctor(a):
     _, hist_lines, hist_bad = history.read()
     mem_rows = [{"id": m["id"], "status": m["status"], "trust": m["trust"]} for m in _loaded_members().values()]
     mem_bad = members.problems_in()
+    les = lessons.counts()
     info = {"members": mem_rows, "member_problems": mem_bad, "plugin_version": plugin_version(), "python": sys.version.split()[0], "project_root": root, "guard": guard_state,
-            "user_data_dir": paths.user_data_dir(), "history": {"path": history_path(), "lines": hist_lines, "bad": hist_bad}, "mcp_servers": servers}
+            "user_data_dir": paths.user_data_dir(), "history": {"path": history_path(), "lines": hist_lines, "bad": hist_bad}, "lessons": les, "mcp_servers": servers}
     text = ["plugin %s, python %s" % (info["plugin_version"], info["python"]), "project: %s" % (root or "none (not a PM project)"),
             "guard: %s" % (guard_state or "-"), "user data: %s" % info["user_data_dir"],
-            "history: %s (%d lines, %d bad)" % (history_path(), hist_lines, hist_bad)]
+            "history: %s (%d lines, %d bad)" % (history_path(), hist_lines, hist_bad),
+            "lessons: %d proposed, %d adopted, %d retired, %d unreadable" % (les["proposed"], les["adopted"], les["retired"], les["unreadable"])]
     text += ["member %s: %s, %s" % (m["id"], m["status"], m["trust"]) for m in mem_rows] + ["member problem: %s" % p for p in mem_bad]
     text += ["mcp %s: %s %s" % (s["name"], s["command"], " ".join(s["args"])) for s in servers]
     out(a, "\n".join(text), info)
+
+
+# --- retro and lessons
+def cmd_retro_facts(a):
+    root = root_of()
+    data = retro.facts(root, store.load_state(root))
+    out(a, "\n".join(retro.lines(data)), data)
+
+
+def cmd_retro_export(a):
+    root = root_of()
+    data = retro.export(root, store.load_state(root), plugin_version())
+    if a.out:
+        if os.path.isdir(a.out):
+            raise usage_error("--out %s is a folder: give a file name" % a.out)
+        store.atomic_write(a.out, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        print("export written to %s (nothing was sent)" % a.out)
+    else:
+        out(a, "\n".join(retro.export_lines(data)), data)
+
+
+def _lesson_text(a, name, limit, required=True):
+    """A one-line option, redacted-checked and within its limit."""
+    v = getattr(a, name)
+    if v is None:
+        return None
+    v = lessons.one_line(v)
+    if required and not v:
+        raise usage_error("--%s is empty" % name.replace("_", "-"))
+    if len(v) > limit:
+        raise usage_error("--%s is %d characters; the limit is %d: shorten it" % (name.replace("_", "-"), len(v), limit))
+    return clean(v, "--" + name.replace("_", "-"))
+
+
+def _no_relaxing(rule):
+    msg = lessons.relax_message(rule)
+    if msg:
+        raise refused(msg)
+
+
+def _lesson_line(L):
+    return "%s %s %s %s%s: %s" % (L["id"], L["state"], L["kind"], "+".join(L["applies"]), (" " + "+".join(L["members"])) if L["members"] else "", L["rule"])
+
+
+def cmd_lesson_propose(a):
+    root = root_of()
+    rule = _lesson_text(a, "rule", lessons.LIMITS["rule"])
+    evidence = _lesson_text(a, "evidence", lessons.LIMITS["evidence"])
+    why = _lesson_text(a, "why", lessons.LIMITS["why"])
+    _no_relaxing(rule)
+    applies = [p for p in lessons.PHASES if p in a.applies]
+    with lessons.lock():
+        same = lessons.existing(rule)
+        if same:
+            out(a, "%s already holds this rule (%s)" % (same["id"], same["state"]), {"id": same["id"], "existing": True, "state": same["state"]})
+            return
+        with store.lock(root):
+            st = store.load_state(root)
+            L = lessons.create({"rule": rule, "kind": a.kind, "applies": applies, "members": [m for m in MEMBERS if m in (a.member or [])],
+                                "evidence": evidence, "why": why, "project": st["project_id"], "proposed": store.now_iso()})
+            pm_entry(root, "lesson.propose", None, lesson=L["id"])
+    out(a, "proposed %s (waits for the PO's words: pm lesson adopt %s --ledger-ref <po id>)" % (L["id"], L["id"]), {"id": L["id"], "existing": False, "file": L["file"]})
+
+
+def cmd_lesson_list(a):
+    good, bad = lessons.read_all()
+    shown = [L for L in good if (a.state is None or L["state"] == a.state) and (a.applies is None or a.applies in L["applies"])
+             and (a.member is None or not L["members"] or a.member in L["members"])]
+    text = [_lesson_line(L) for L in shown] + ["unreadable %s: %s" % (b["file"], b["error"]) for b in bad]
+    data = {"lessons": [{k: v for k, v in L.items() if k != "file"} for L in shown], "unreadable": bad}
+    out(a, "\n".join(text) if text else "no lessons", data)
+
+
+def cmd_lesson_show(a):
+    L = lessons.find(a.id)
+    with open(L["file"], encoding="utf-8") as f:
+        text = f.read()
+    out(a, text.rstrip("\n"), {k: v for k, v in L.items() if k != "file"})
+
+
+def _lesson_move(a, word, to, fields):
+    """adopt or retire `a.id` on the PO's words; the file moves, the project's ledger records it."""
+    root = root_of()
+    _po_text(root, a.ledger_ref)
+    with lessons.lock():
+        L = lessons.find(a.id)
+        if to == "adopted":
+            if L["state"] != "proposed":
+                raise refused("%s is %s: only a proposed lesson is adopted (a retired one is proposed again)" % (L["id"], L["state"]))
+            _no_relaxing(L["rule"])
+        elif L["state"] == "retired":
+            raise refused("%s is already retired" % L["id"])
+        new = lessons.move(L, to, dict(fields, ledger_ref=a.ledger_ref))
+        pm_entry(root, "lesson." + word, fields.get("reason"), lesson=L["id"], ledger_ref=a.ledger_ref)
+    out(a, "%s %s" % (new["id"], to), {"id": new["id"], "state": to, "file": new["file"]})
+
+
+def cmd_lesson_adopt(a):
+    _lesson_move(a, "adopt", "adopted", {"adopted": store.now_iso()})
+
+
+def cmd_lesson_retire(a):
+    reason = _lesson_text(a, "reason", lessons.LIMITS["reason"])
+    _lesson_move(a, "retire", "retired", {"retired": store.now_iso(), "reason": reason})
 
 
 def cmd_redact(a):
@@ -1168,6 +1274,37 @@ def build():
     p = hs.add_parser("grade", parents=[j, td])
     p.add_argument("results")
     p.set_defaults(fn=cmd_harness_grade)
+    rt = sub.add_parser("retro").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    rt.add_parser("facts", parents=[j]).set_defaults(fn=cmd_retro_facts)
+    p = rt.add_parser("export", parents=[j])
+    p.add_argument("--out")
+    p.set_defaults(fn=cmd_retro_export)
+    ls = sub.add_parser("lesson").add_subparsers(dest="sub", required=True, parser_class=Parser)
+    p = ls.add_parser("propose", parents=[j])
+    p.add_argument("--rule", required=True)
+    p.add_argument("--kind", required=True, choices=lessons.KINDS)
+    p.add_argument("--applies", required=True, action="append", choices=lessons.PHASES)
+    p.add_argument("--member", action="append", choices=MEMBERS)
+    p.add_argument("--evidence", required=True)
+    p.add_argument("--why", required=True)
+    p.set_defaults(fn=cmd_lesson_propose)
+    p = ls.add_parser("list", parents=[j])
+    p.add_argument("--state", choices=lessons.STATES)
+    p.add_argument("--applies", choices=lessons.PHASES)
+    p.add_argument("--member", choices=MEMBERS)
+    p.set_defaults(fn=cmd_lesson_list)
+    p = ls.add_parser("show", parents=[j])
+    p.add_argument("id")
+    p.set_defaults(fn=cmd_lesson_show)
+    p = ls.add_parser("adopt", parents=[j])
+    p.add_argument("id")
+    p.add_argument("--ledger-ref", required=True)
+    p.set_defaults(fn=cmd_lesson_adopt)
+    p = ls.add_parser("retire", parents=[j])
+    p.add_argument("id")
+    p.add_argument("--ledger-ref", required=True)
+    p.add_argument("--reason", required=True)
+    p.set_defaults(fn=cmd_lesson_retire)
     sub.add_parser("doctor", parents=[j]).set_defaults(fn=cmd_doctor)
     sub.add_parser("redact").set_defaults(fn=cmd_redact)
     return ap
@@ -1183,7 +1320,7 @@ def main(argv):
             return 2
         sys.stderr.write("pm: %s\n" % e)
         return e.code
-    except (store.StoreError, members.MemberError) as e:
+    except (store.StoreError, members.MemberError, lessons.LessonError) as e:
         sys.stderr.write("pm: %s\n" % e)
         return 3
     except SystemExit as e:

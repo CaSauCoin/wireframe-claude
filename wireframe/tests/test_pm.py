@@ -15,13 +15,13 @@ CUES = ["design me", "design meeting", "new design", "new circuit", "design a ",
 PHASES = ["preflight", "discover", "clarify", "concept", "plan", "execute", "integrate", "report", "retro"]
 FILES = (["SKILL.md", "reference.md"]
          + ["phases/%s.md" % p for p in PHASES]
-         + ["templates/%s.md" % n for n in ("requirements", "plan", "report", "estimate", "analysis", "concept", "trade-study", "risks",
+         + ["templates/%s.md" % n for n in ("requirements", "plan", "report", "estimate", "lesson", "analysis", "concept", "trade-study", "risks",
                                             "retro", "decision", "meeting-request", "constitution")]
-         + ["examples/sk1-analysis.md", "examples/sk1-requirements.md", "examples/sk1-concepts.md", "examples/sk1-estimate.md"]
+         + ["examples/sk1-analysis.md", "examples/sk1-requirements.md", "examples/sk1-concepts.md", "examples/sk1-estimate.md", "examples/sk1-retro.md"]
          + ["prompts/work-order.md", "prompts/rework.md", "prompts/research-brief.md"])
 CASES = ["pm-intake-asks-po-only", "pm-verify-not-trust", "pm-report-cites-sources", "pm-conflict-goes-to-po", "pm-cap-asks-first",
          "pm-discover", "pm-clarify-loop", "pm-concept", "pm-estimate-card",
-         "pm-firmware-not-available"]
+         "pm-firmware-not-available", "pm-retro-lessons"]
 PMBIN = os.path.join(common.PLUGIN, "bin", "pm")
 
 
@@ -117,7 +117,7 @@ class PmFilesTests(unittest.TestCase):
 
     def test_work_order_placeholders(self):
         text = read(PM, "prompts", "work-order.md")
-        for ph in ("<<WP>>", "<<REQ_LINES>>", "<<DONE_WHEN>>", "<<JOB_KEY>>", "<<CHECK_IDS>>", "<<CONTRACT"):
+        for ph in ("<<WP>>", "<<REQ_LINES>>", "<<DONE_WHEN>>", "<<JOB_KEY>>", "<<CHECK_IDS>>", "<<CONTRACT", "<<LESSONS"):
             self.assertIn(ph, text)
         self.assertIn("Report form:", text)
         self.assertIn("<<JOB_KEY>>", read(PM, "prompts", "rework.md"))

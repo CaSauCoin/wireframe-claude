@@ -4,7 +4,7 @@ import re
 
 from roomlib import jsonio
 
-from . import estimate, schema, store
+from . import estimate, retro, schema, store
 
 REQ_ROW = re.compile(r"^\s*\|\s*(REQ-[0-9]+)\b")
 
@@ -91,6 +91,8 @@ def problems(root, st):
             out.append("%s is part of a dependency cycle" % w["id"])
     if st["phase"] >= "P4":
         out += missing_estimates(root, st)
+    if st["phase"] == "P8" and not retro.has_retro(root):
+        out.append("no retro yet: write pm/retro/NN.md (pm retro facts)")
     in_file = set()
     path = os.path.join(store.pm_dir(root), "spec", "requirements.md")
     try:

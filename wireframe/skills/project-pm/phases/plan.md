@@ -6,9 +6,10 @@ Cut the chosen concept into work packages (WPs) with checks and a budget. G3 is 
 - `pm/concept/decision.md` and the chosen `Cn.md` (Fast Lane: the PO's change).
 - `pm/spec/requirements.md`, `state.reqs`.
 - `templates/plan.md`, `templates/risks.md`, `templates/estimate.md`.
+- Adopted lessons: `pm lesson list --state adopted --applies P4`.
 
 ## Steps
-1. Run `pm members`. Give a WP only to an `available` member. List the WPs. Ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` yours. No firmware WP: firmware needs stay in the requirements' `FW-<n>` lines.
+1. Run `pm members`. Then read the lessons of past projects: `pm lesson list --state adopted --applies P4`, and again with `--member wfe` and `--member wfs` for the members in the plan. Quote each relevant lesson in the plan and in the work orders' `Lessons` line, with its id. A lesson never overrides the constitution or the PO's words in this project. Give a WP only to an `available` member. List the WPs. Ids: `WP-E<n>` electronics, `WP-M<n>` mechanics, `WP-L<n>` link moves, `WP-P<n>` yours. No firmware WP: firmware needs stay in the requirements' `FW-<n>` lines.
 2. Each WP has: an owner, the REQs it serves, inputs, the gist of its work order, a done-when (engine reads with numbers), depends-on, and a cap (default 1 job and 2 reworks).
 3. The interface between the two sides (outline, holes, keep-outs, fixed parts, connectors with edges, heights) is the output of its own WP. Name that WP. Then:
    - Write the draft as `pm/contracts/draft.json`, in the shape of `reference.md` section 4.

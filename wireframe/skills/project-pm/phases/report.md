@@ -17,6 +17,7 @@ Tell the PO where each requirement stands. G5 is the exit.
    - decisions waiting;
    - what was spent (step 3);
    - what was not checked, and why;
+   - which adopted lessons were used, by id (from the plan's quotes), or "no lessons used";
    - the next step.
 3. The spend comes from `pm actuals`. Never estimate it in your head.
    - Table: WP, expected, actual, variance, per unit (tokens, MCP calls, minutes).

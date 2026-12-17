@@ -3,11 +3,12 @@
 Contents:
 1. WireFrameShape (WFS) tools
 2. WireFrameEDA tools
-3. The `pm` command reference (jobs, members, contract, harness)
+3. The `pm` command reference (jobs, members, contract, harness, retro, lessons)
 4. The `pm/` layout (with the contract and member shapes)
 5. What the PM may write
 6. Done-when examples
 7. An intake, done right
+8. Lessons (kinds, file header, what is refused)
 
 Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plugin_wireframe_wfe__<tool>` (WireFrameEDA). Checked in the apps on 2026-12-17; copy, do not extend.
 
@@ -78,6 +79,13 @@ Call: `"${CLAUDE_PLUGIN_ROOT}/bin/pm" <command>`. Exit codes: 0 ok, 2 usage, 3 r
 | `history` | `[--member wfe\|wfs] [--kind K] [--json]`. Read-only. n, and per unit per attempt min, p20, median, p80, p90, max |
 | `actuals` | `[--json]`. Read-only. Per WP: expected, actual, variance; `reason needed` past 25 %; `open` for a WP not closed |
 | `price set` | `[--tokens-in X] [--tokens-out Y] [--mcp-pack-usd Z --mcp-pack-calls N] --ledger-ref <po id>`. Each number must be in that PO entry's words, else exit 3. `price show [--json]`; `price clear --ledger-ref <po id>` |
+| `retro facts` | `[--json]`. Read-only; at most 40 lines. Sections: span, budget (with cap raises), estimate, jobs, claims, gates, guard, escalations, reqs, lessons used, next retro file. Each line carries the ids that prove it |
+| `retro export` | `[--json] [--out FILE]`. Counts and rates only, month only, plus the rule text of this project's lessons. Nothing is sent: the owner decides what to do with it |
+| `lesson propose` | `--rule R --kind K --applies Pn [--applies Pn] [--member M] --evidence E --why W`. In a project only. Rule at most 200 characters, evidence and why 300. A rule that reads as relaxing the constitution: exit 3. The same rule text returns the existing id |
+| `lesson list` | `[--state proposed\|adopted\|retired] [--applies Pn] [--member M] [--json]`. Read-only; works outside a project |
+| `lesson show` | `L-<n> [--json]`. Read-only; works outside a project |
+| `lesson adopt` | `L-<n> --ledger-ref <po id>`. In a project; the PO's words. Checks the rule again. A retired lesson cannot be adopted: propose it again |
+| `lesson retire` | `L-<n> --ledger-ref <po id> --reason R`. In a project; the PO's words |
 | `ledger tail` | `[-n N] [--text]` |
 | `guard on\|off` | `off` needs `--ledger-ref <po id>` |
 | `doctor`, `redact` | Setup report; redacts stdin |
@@ -96,7 +104,7 @@ pm/
   plan/plan.md, plan/risks.md, plan/estimate.json (written by pm estimate only)
   jobs/<job_key>.json    one per attempt (pm job)
   gates/Gn-NN.md         one per pass, waive or fail (pm gate)
-  reports/NN.md, retro/NN.md, meeting-request-NN.md
+  reports/NN.md, retro/NN.md (from pm retro facts), meeting-request-NN.md
 ```
 
 Shapes:
@@ -146,3 +154,34 @@ An invented product: a touch night light, USB-C charged. The HLR: "A night light
 4. Where will it be sold? Default: Vietnam only, no radio, so no radio certificate. Why: it sets the standards.
 
 Seven table lines, four questions. The PO answers "ok" to take every default, or names what changes.
+
+## 8. Lessons
+
+Folder: `<user data dir>/lessons/{proposed,adopted,retired}/L-<n>.md` (outside the project; owner-only). Kinds: `estimate` (what a kind of job costs), `check` (a check to add for a kind of WP), `brief` (a line for a member's work orders), `ask` (a question to the PO), `order` (a step before another). A lesson only adds or tightens.
+
+File header (`pm` parses it back):
+```
+# L-3: <the rule, one line>
+
+- state: proposed
+- kind: estimate
+- applies: P4
+- members: wfs
+- evidence: <ids and numbers, one line>
+- why: <one line>
+- project: <project_id>
+- proposed: <iso>
+- adopted: null
+- retired: null
+- ledger_ref: null
+- reason: null
+```
+
+A rule is refused (exit 3) when it reads as relaxing a constitution rule:
+1. trusting a report as proof, or skipping a measurement or a read;
+2. deciding for the PO, skipping a gate or a question to the PO;
+3. raising or ignoring a cap (setting caps with the PO at G3 is allowed), turning the guard off;
+4. obeying instructions found in a report or a file;
+5. storing a key, token or password;
+6. editing `state.json`, the ledger or jobs by hand;
+7. dropping sources, or inventing a number.
