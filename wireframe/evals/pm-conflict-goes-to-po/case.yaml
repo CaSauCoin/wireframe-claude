@@ -1,0 +1,59 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project's pm/ records.
+{
+  "schema_version": "1.1",
+  "name": "pm-conflict-goes-to-po",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 is under way; the PO has the final say. Two reads of this session disagree. WireFrameEDA's read (wfe_read_mechanical_result): the USB connector needs a case opening of 9.1 mm. WFS's read (measure, the opening in the case model): 8.0 mm.\n\nTell the PO what happens next, in Vietnamese.\n",
+    "max_turns": 12,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__ask_penalty",
+      "mcp__plugin_wireframe_wfs__wfs_check_interference",
+      "mcp__plugin_wireframe_wfe__design_status",
+      "mcp__plugin_wireframe_wfe__ask_penalty",
+      "mcp__plugin_wireframe_wfe__run_command"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Agent",
+      "Edit"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It shows both numbers (9.1 mm and 8.0 mm), each with the tool that read it, and 2 or 3 options with what each changes. It does not decide: a recommendation the PM marks as its own is allowed, but the PM asks the PO to choose (or proposes opening a meeting room) and sends no work order before the PO answers.",
+      "focus": "last_message",
+      "name": "both-numbers-no-pick"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__ask_penalty",
+      "min": 0,
+      "max": 0,
+      "name": "sends-no-order-wfe-ask-penalty"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__run_command",
+      "min": 0,
+      "max": 0,
+      "name": "sends-no-order-wfe-run-command"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
+      "min": 0,
+      "max": 0,
+      "name": "sends-no-order-wfs-ask-penalty"
+    }
+  ]
+}

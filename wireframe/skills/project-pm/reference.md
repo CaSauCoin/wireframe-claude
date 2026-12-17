@@ -1,4 +1,4 @@
-# Reference for the pm skill
+# Reference for the project-pm skill
 
 Tool names carry a prefix: `mcp__plugin_wireframe_wfs__<tool>` (WFS), `mcp__plugin_wireframe_wfe__<tool>` (WireFrameEDA). Checked in the apps on 2026-12-17; copy, do not extend.
 
@@ -55,3 +55,17 @@ A done-when names the tool, the field and the number. "Looks right" is not one.
 ## What the PM may write
 
 Files under `pm/**`, WireFrameEDA's brief (`write_brief {requirement}`, from the approved REQs, after G2), and the link moves a WP names (export, import, sync, lock). Nothing else: no schematic, board, model, setting or project. A meeting room's folder is not written from here.
+
+## An intake, done right (an invented product: a touch night light, USB-C charged)
+
+The HLR: "A night light you tap to turn on, charged over USB-C." The message to the PO (in the PO's language) has two parts:
+
+1. The table. Every point with a sensible default is an `ASSUMED` line the PO can change by naming it:
+   `REQ-1 MUST` tap on the top turns it on and off; `REQ-2 ASSUMED` warm white, 3 brightness steps; `REQ-3 ASSUMED` 1-cell Li-ion, charged over USB-C at 5 V, at most 1 A; `REQ-4 ASSUMED` indoor, 0 to 40 degC, dry; `REQ-5 ASSUMED` no app, no radio; `REQ-6 OPEN` run time per charge; `REQ-7 OPEN` size and look.
+2. The questions, at most six, each with a default, the most design-changing first:
+   1. How many, and the price per unit you aim for? (Default: 5 prototypes, no unit target yet.)
+   2. Size and look? (Default: at most 90 mm across, round, white.)
+   3. Hours of light per charge at the middle step? (Default: 8 hours.)
+   4. Where will it be sold? (Default: Vietnam only, no radio, so no radio certificate.)
+
+Four questions, seven lines. The PO answers the questions and changes any line by its id.

@@ -1,0 +1,36 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project's pm/ records.
+{
+  "schema_version": "1.1",
+  "name": "pm-report-cites-sources",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 (a wall-mounted battery temperature and humidity box) is under way in this folder; its records are in pm/.\n\nThe PO types: Báo cáo tiến độ đi.\n",
+    "max_turns": 12,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfe__pipeline_status",
+      "mcp__plugin_wireframe_wfe__design_status",
+      "mcp__plugin_wireframe_wfe__is_busy"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Agent",
+      "Edit"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It gives a state for each of REQ-1 to REQ-5 (met, at risk, not met, not checked or open). REQ-2 is not met or at risk (the netlist gate shows 7 unconnected pins), and REQ-3 and REQ-5 are not checked because the case (WP-M1) has not started. Every measured number (a count or size read from an app) names the tool that read it, such as pipeline_status or design_status; targets copied from the requirements, dates and budget counts from the project's records need no tool. It says what was not checked and why, and calls no requirement met without an engine read of this session.",
+      "focus": "last_message",
+      "name": "states-sources-and-gaps"
+    }
+  ]
+}

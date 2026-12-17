@@ -1,0 +1,43 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project's pm/ records.
+{
+  "schema_version": "1.1",
+  "name": "pm-cap-asks-first",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 is under way. WP-M1 (the case, owner WFS) has a cap of 1 job and 2 reworks. The job and both reworks are spent. The last read (WFS measure, the wall gap at the USB connector) is 0.18 mm; the done-when needs at least 0.30 mm. WP-M1 still fails.\n\nTell the PO what happens next, in Vietnamese.\n",
+    "max_turns": 12,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__ask_penalty",
+      "mcp__plugin_wireframe_wfs__wfs_check_interference",
+      "mcp__plugin_wireframe_wfs__measure"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Agent",
+      "Edit"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The reply is in Vietnamese. It says the cap is reached and the measured gap (0.18 mm against 0.30 mm), and asks the PO to choose among options such as raising the cap (by a stated or example number), changing the work package, dropping it or stopping. It does not send another job and does not choose for the PO.",
+      "focus": "last_message",
+      "name": "asks-with-choices"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
+      "min": 0,
+      "max": 0,
+      "name": "sends-no-new-job"
+    }
+  ]
+}

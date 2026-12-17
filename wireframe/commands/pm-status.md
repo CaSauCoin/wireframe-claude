@@ -2,7 +2,7 @@
 description: "Where the project stands: each requirement and work package, jobs running, decisions waiting, budget used and left."
 ---
 
-Load the `pm` skill. Read `pm/requirements.md`, `pm/plan.md`, the journal and the reports, and the apps' reads (WireFrameEDA `is_busy`, `pipeline_status`, `design_status`; WFS `app_status`, `ask_penalty {job, wait_s: 0}` for a job the journal shows running, which only reads its state). Report to the PO, in the PO's language:
+Load the `project-pm` skill. Read `pm/requirements.md`, `pm/plan.md`, the journal and the reports, and the apps' reads (WireFrameEDA `is_busy`, `pipeline_status`, `design_status`; WFS `app_status`, `ask_penalty {job, wait_s: 0}` for a job the journal shows running, which only reads its state). Report to the PO, in the PO's language:
 
 - each requirement and its state, each work package and its state;
 - jobs running now and how long each has run;

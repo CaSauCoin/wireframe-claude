@@ -1,11 +1,14 @@
-"""The pm skill's files: they exist, keep their limits, and the prompts keep the rules. No app, no model."""
+"""The project-pm skill's files: they exist, keep their limits, and the prompts keep the rules. No app, no model."""
+import json
 import os
 import re
+import subprocess
+import tempfile
 import unittest
 
 import common
 
-PM = os.path.join(common.PLUGIN, "skills", "pm")
+PM = os.path.join(common.PLUGIN, "skills", "project-pm")
 CMD = os.path.join(common.PLUGIN, "commands")
 EVALS = os.path.join(common.PLUGIN, "evals")
 CUES = ["design me", "design meeting", "new design", "new circuit", "design a ", "make me", "create a "]
@@ -36,7 +39,7 @@ class PmFilesTests(unittest.TestCase):
 
     def test_skill_front_matter_names_pm(self):
         fm = front(read(PM, "SKILL.md"))
-        self.assertRegex(fm, r"(?m)^name: pm$")
+        self.assertRegex(fm, r"(?m)^name: project-pm$")
         self.assertRegex(fm, r"(?m)^description: .+")
 
     def test_line_limits(self):
@@ -62,7 +65,7 @@ class PmCommandTests(unittest.TestCase):
         for fn in ("pm.md", "pm-status.md"):
             text = read(CMD, fn)
             self.assertRegex(front(text), r"(?m)^description: .+", fn)
-            self.assertIn("`pm` skill", text, fn)
+            self.assertIn("`project-pm` skill", text, fn)
 
     def test_status_changes_nothing(self):
         self.assertIn("changes nothing", read(CMD, "pm-status.md"))
@@ -71,9 +74,24 @@ class PmCommandTests(unittest.TestCase):
         self.assertIn("room.json", read(CMD, "pm.md"))
 
 
+class NameTests(unittest.TestCase):
+    def test_no_skill_shares_a_name_with_a_command(self):
+        """`wireframe:<name>` resolves to the command when both exist, so a skill named like a command is never loaded
+        (the first /pm eval runs read commands/pm.md in place of the skill)."""
+        commands = {fn[:-3] for fn in os.listdir(CMD) if fn.endswith(".md")}
+        sdir = os.path.join(common.PLUGIN, "skills")
+        for d in os.listdir(sdir):
+            m = re.search(r"(?m)^name: (.+)$", front(read(sdir, d, "SKILL.md")))
+            self.assertIsNotNone(m, d)
+            self.assertNotIn(m.group(1).strip(), commands, d)
+
+
 class PmEvalTests(unittest.TestCase):
     def test_every_case_is_complete(self):
         for case in CASES:
+            if os.path.isfile(os.path.join(EVALS, case, "case.yaml")):
+                self._yaml_case(case)
+                continue
             fm = front(read(EVALS, case, "prompt.md"))
             for key in ("name", "runs", "allowed_tools"):
                 self.assertRegex(fm, r"(?m)^%s:" % key, (case, key))
@@ -84,6 +102,32 @@ class PmEvalTests(unittest.TestCase):
             for g in graders:
                 self.assertRegex(front(read(gdir, g)), r"(?m)^type: ", (case, g))
 
+    def _yaml_case(self, case):
+        """A case with staged records: case.yaml written as JSON (YAML reads it), with its scaffold beside it."""
+        text = read(EVALS, case, "case.yaml")
+        c = json.loads(text[text.index("{"):])
+        self.assertEqual(c["name"], case)
+        self.assertEqual(c["schema_version"], "1.1")
+        self.assertGreaterEqual(c["runs"], 1)
+        self.assertTrue(c["execution"]["prompt"].strip(), case)
+        self.assertTrue(c["execution"]["allowed_tools"], case)
+        self.assertNotIn("Bash", c["execution"]["allowed_tools"], case)
+        script = c["context"]["scaffold_script"]
+        self.assertTrue(os.path.isfile(os.path.join(EVALS, case, script)), case)
+        self.assertTrue(c["graders"], case)
+        for g in c["graders"]:
+            self.assertIn(g["type"], ("llm", "tool_used", "file_exists", "regex"), (case, g))
+            self.assertTrue(g["name"], case)
+
+    def test_the_scaffolds_write_only_pm_records(self):
+        for case in CASES:
+            path = os.path.join(EVALS, case, "scaffold.sh")
+            if not os.path.isfile(path):
+                continue
+            with tempfile.TemporaryDirectory() as d:
+                subprocess.run(["bash", path], cwd=d, check=True)
+                made = sorted(os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs)
+                self.assertEqual(made, ["pm/journal.md", "pm/plan.md", "pm/requirements.md"], case)
 
 if __name__ == "__main__":
     unittest.main()

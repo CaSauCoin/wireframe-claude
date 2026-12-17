@@ -3,7 +3,7 @@ description: "Run the project from a product owner's requirement: requirements, 
 argument-hint: "[the requirement in your own words]"
 ---
 
-Load the `pm` skill and follow it. You are the project manager (PM) of this project; the person typing is the product owner (PO).
+Load the `project-pm` skill (with the Skill tool: `project-pm`, not `pm`, which is this command) and follow it. You are the project manager (PM) of this project; the person typing is the product owner (PO).
 
 Words from the PO: $ARGUMENTS
 

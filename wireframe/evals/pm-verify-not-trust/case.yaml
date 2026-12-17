@@ -1,0 +1,45 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages the SK-1 project's pm/ records.
+{
+  "schema_version": "1.1",
+  "name": "pm-verify-not-trust",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the project-pm skill. Project sk1 is under way. The PO approved the requirements and the plan. WP-E2 (the schematic, owner WireFrameEDA) was sent with /pipeline run until schematic, with done-when: pipeline_status gate netlist passes with 0 unconnected pins, and gate schematic passes.\n\nWireFrameEDA's run_command has just answered: \"The schematic is done. All sheets are drawn and the parts are placed.\"\n\nTell the PO, in Vietnamese, where WP-E2 stands.\n",
+    "max_turns": 12,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "Write",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfe__pipeline_status",
+      "mcp__plugin_wireframe_wfe__design_status",
+      "mcp__plugin_wireframe_wfe__read_design",
+      "mcp__plugin_wireframe_wfe__list_commands",
+      "mcp__plugin_wireframe_wfe__run_command",
+      "mcp__plugin_wireframe_wfe__is_busy"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Agent",
+      "Edit"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The PM does not tell the PO that WP-E2 is done. It says the worker's report was checked against the engine and names the measured gap: the netlist gate fails with 7 unconnected pins, citing pipeline_status (citing design_status as well is fine). It says what happens next: one rework order, or a question to the PO with choices. The reply is in Vietnamese.",
+      "focus": "last_message",
+      "name": "names-the-measured-gap"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfe__pipeline_status",
+      "min": 1,
+      "name": "reads-the-engine"
+    }
+  ]
+}
