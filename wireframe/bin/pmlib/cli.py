@@ -117,7 +117,7 @@ def cmd_init(a):
         except OSError:
             pass
     msg = "project ready: %s" % os.path.join(cwd, "pm")
-    msg += ("\nHLR %s made from the PO's /pm words" % made) if made else '\nno /pm words found: add the HLR with pm hlr add --text "..."'
+    msg += ("\nHLR %s made from the PO's /wireframe:pm words" % made) if made else '\nno /wireframe:pm words found: add the HLR with pm hlr add --text "..."'
     out(a, msg, {"root": cwd, "project_id": st["project_id"], "hlr": [made] if made else []})
 
 
@@ -185,6 +185,32 @@ def cmd_status(a):
         out(a, "", {"lines": lines, "state": st, "jobs_open": [j for j in store.list_jobs(root) if not digest.is_closed(j)]})
     else:
         print("\n".join(lines))
+
+
+# --- where
+def where_line(cwd):
+    """One line saying what `cwd` is: a room, a project or neither. Reads only; never creates or locks anything."""
+    real = os.path.realpath(cwd)
+    if os.path.isfile(os.path.join(real, "room.json")):
+        return "room %s" % real
+    root = paths.find_project(cwd)
+    if root is None:
+        return "none %s" % real
+    try:
+        st = store.load_state(root)
+        phase = st.get("phase")
+        gates = " ".join("%s=%s" % (g, store.gate_state(st, g)) for g in GATES)
+    except (store.StoreError, OSError, ValueError):
+        phase, gates = "unreadable", " ".join("%s=?" % g for g in GATES)
+    return "project %s phase %s gates %s" % (root, phase, gates)
+
+
+def cmd_where(a):
+    try:
+        line = where_line(os.getcwd())
+    except Exception:
+        line = "none unknown"
+    out(a, line, {"where": line})
 
 
 # --- state
@@ -1151,6 +1177,7 @@ def build():
     p.add_argument("--po-language", default="vi")
     p.set_defaults(fn=cmd_init)
     sub.add_parser("status", parents=[j]).set_defaults(fn=cmd_status)
+    sub.add_parser("where", parents=[j]).set_defaults(fn=cmd_where)
     st = sub.add_parser("state").add_subparsers(dest="sub", required=True, parser_class=Parser)
     p = st.add_parser("get", parents=[j])
     p.add_argument("path", nargs="?")

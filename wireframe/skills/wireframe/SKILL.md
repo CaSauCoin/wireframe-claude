@@ -1,6 +1,7 @@
 ---
 name: wireframe
-description: Working in WireFrameEDA (schematics, parts, PCB layout) and WireFrameShape (parametric 3D CAD, enclosures) through the WireFrame plugin, and carrying a design between the two. Use when the person asks to design, check or change a board or a mechanical part, fit a board in a case, or link the two apps, in a folder that is not a meeting room.
+description: "Hands-on work with WireFrameEDA (schematics, PCB) and WireFrameShape (3D CAD), and between them, without a PM. Use for a board or part to design, check or change, outside a room."
+user-invocable: false
 ---
 
 # WireFrameEDA and WireFrameShape from Claude
@@ -13,13 +14,13 @@ The plugin starts one server per app. Each tool's name carries its server:
 
 ## A product to build
 
-A whole device, or work for both apps: use `/pm` (the `project-pm` skill). It plans the project, hands the work to each app's Penalty, checks the results with the engines and reports to the person. This skill is for work the person asks Claude to do itself.
+A whole device, or work for both apps: use `/wireframe:pm` (the `project-pm` skill). It plans the project, hands the work to each app's Penalty, checks the results with the engines and reports to the person. This skill is for work the person asks Claude to do itself.
 
 ## When a server has no tools
 
 - `wfe` lists nothing: WireFrameEDA is not running. Ask the person to start it and open the project. Its tools appear by themselves when it is up (the bridge tells Claude the list changed); do not ask them to restart Claude.
-- `wfs` lists nothing: its MCP bridge (`wfs-mcp-server`) is not found or set up. It is looked for on `PATH` and, on a Mac, in `WireFrameShape.app` in `/Applications` and `~/Applications`; the notice names where. Run `/wireframe-setup`.
-- `/wireframe-check` says what each server runs and what is missing.
+- `wfs` lists nothing: its MCP bridge (`wfs-mcp-server`) is not found or set up. It is looked for on `PATH` and, on a Mac, in `WireFrameShape.app` in `/Applications` and `~/Applications`; the notice names where. Run `/wireframe:init`.
+- `/wireframe:init` says what each server runs and what is missing.
 
 ## WireFrameEDA: you are the captain
 
@@ -44,4 +45,4 @@ A whole device, or work for both apps: use `/pm` (the `project-pm` skill). It pl
 
 ## Ask the person only what they alone know
 
-Budget, the case they want, preferences and trade-offs. Everything the apps can measure, measure. For a decision that needs both apps' Penalties at one table, with records, use a meeting room (`bin/room init`, then `/room` there).
+Budget, the case they want, preferences and trade-offs. Everything the apps can measure, measure. For a decision that needs both apps' Penalties at one table, with records, use a meeting room (`bin/room init`, then `/wireframe:pm` there).

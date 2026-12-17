@@ -65,7 +65,7 @@ class PmFilesTests(unittest.TestCase):
 
     def test_skill_description_is_short(self):
         m = re.search(r"(?m)^description: (.+)$", front(read(PM, "SKILL.md")))
-        self.assertLessEqual(len(m.group(1)), 900)
+        self.assertLessEqual(len(m.group(1)), 250)
 
     def test_reference_has_a_table_of_contents(self):
         self.assertIn("Contents:", read(PM, "reference.md")[:400])
@@ -125,26 +125,32 @@ class PmFilesTests(unittest.TestCase):
 
 
 class PmCommandTests(unittest.TestCase):
-    def test_commands_have_a_description_and_name_the_skill(self):
-        for fn in ("pm.md", "pm-status.md"):
-            text = read(CMD, fn)
-            self.assertRegex(front(text), r"(?m)^description: .+", fn)
-            self.assertIn("`project-pm` skill", text, fn)
+    def test_commands_have_a_description_and_name_the_skills(self):
+        pm = read(CMD, "pm.md")
+        self.assertRegex(front(pm), r"(?m)^description: .+")
+        self.assertIn("`project-pm`", pm)
+        self.assertIn("is not `pm`", pm)
+        init = read(CMD, "init.md")
+        self.assertRegex(front(init), r"(?m)^description: .+")
+        self.assertIn("`wireframe-init` skill", init)
 
     def test_status_changes_nothing(self):
-        self.assertIn("changes nothing", read(CMD, "pm-status.md"))
+        self.assertIn("Status changes nothing", read(PM, "SKILL.md"))
+        self.assertIn("status section", read(CMD, "pm.md"))
 
-    def test_pm_refuses_in_a_room(self):
-        self.assertIn("room.json", read(CMD, "pm.md"))
-
-    def test_commands_inject_the_status(self):
-        for fn in ("pm.md", "pm-status.md"):
-            text = read(CMD, fn)
-            self.assertIn('!`"${CLAUDE_PLUGIN_ROOT}/bin/pm" status', text, fn)
-            self.assertRegex(front(text), r"(?m)^allowed-tools: Bash\(", fn)
-
-    def test_pm_names_the_five_gates(self):
+    def test_pm_routes_a_room_to_the_room_skills(self):
         text = read(CMD, "pm.md")
+        self.assertIn("room.json", read(PM, "phases", "preflight.md"))
+        for name in ("room-pm", "room-ops"):
+            self.assertIn("`%s`" % name, text)
+
+    def test_the_command_injects_where(self):
+        text = read(CMD, "pm.md")
+        self.assertIn('!`"${CLAUDE_PLUGIN_ROOT}/bin/pm" where', text)
+        self.assertRegex(front(text), r"(?m)^allowed-tools: Bash\(")
+
+    def test_the_skill_names_the_five_gates(self):
+        text = read(PM, "SKILL.md")
         for g in ("G1", "G2", "G3", "G4", "G5"):
             self.assertIn(g, text)
         self.assertNotIn("G6", text)

@@ -18,7 +18,7 @@ import socket
 from . import config, userconfig
 
 KINDS = ("wfs", "wfe", "room")
-SETUP = "Run /wireframe-setup in Claude, or `<plugin>/bin/wireframe setup --wfs-server <path>` in a terminal."
+SETUP = "Run /wireframe:init in Claude, or `<plugin>/bin/wireframe setup --wfs-server <path>` in a terminal."
 NO_ROOM = ("This folder is not a design meeting room (it has no room.json), so the room's tools are off here. "
            "WireFrameShape (`wfs`) and WireFrameEDA (`wfe`) work as your own tools. To hold a meeting, make a room "
            "folder with `<plugin>/bin/room init <folder> --exchange <exchange folder> ...` and open Claude there.")

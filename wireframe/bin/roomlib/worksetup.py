@@ -84,7 +84,7 @@ def check(folder=None, env=None, windows=None):
         if not up:
             out["todo"].append("start WireFrameShape's window with --control %d (or clear the port to let the bridge find the app itself)" % port)
     if room:
-        out["todo"].append("this is a meeting room: run /room-check for the room's own checks")
+        out["todo"].append("this is a meeting room: run /wireframe:pm check for the room's own checks")
     out["ready"] = not [t for t in out["todo"] if not t.startswith("this is a meeting room")]
     return out
 

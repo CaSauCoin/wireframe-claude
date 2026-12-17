@@ -49,9 +49,10 @@ Call: `"${CLAUDE_PLUGIN_ROOT}/bin/pm" <command>`. Exit codes: 0 ok, 2 usage, 3 r
 
 | Command | Arguments and notes |
 |---|---|
-| `init` | `[--product P] [--lane full\|fast] [--po-language L]`. Also makes HLR 001 from the PO's `/pm` words, when the hook kept them |
+| `where` | none. One line: `room <folder>`, `project <root> phase <P> gates ...` or `none <cwd>`. Reads only, exit 0 |
+| `init` | `[--product P] [--lane full\|fast] [--po-language L]`. Also makes HLR 001 from the PO's `/wireframe:pm` words, when the hook kept them |
 | `status` | `[--json]`. At most 40 lines. Includes `hlr`, `web research` and `concept` |
-| `hlr add` | `--from <po ledger id>` (strips a leading `/pm`) or `--text T` (copied by the PM; exit 4 on a secret) |
+| `hlr add` | `--from <po ledger id>` (strips a leading `/wireframe:pm` or `/wireframe:init`) or `--text T` (copied by the PM; exit 4 on a secret) |
 | `state get` | `[path]`, for example `reqs`, `budget.caps` |
 | `state set` | `<path> <json> --reason R`. Settable: `phase`, `lane`, `product`, `po_language`, `reqs`, `wps`, `open_questions`, `budget.caps`, `web_research` (`yes\|no\|ask`), `concept_choice` (`C1`...). Gates, guard, jobs and `budget.used` are not settable |
 | `log` | `decision\|escalation\|link\|note --text T [--wp WP] [--ledger-ref ID]`. Text at most 2000 characters |

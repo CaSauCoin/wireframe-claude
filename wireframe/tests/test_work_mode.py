@@ -245,7 +245,7 @@ class WorkMode(common.TempCase):
         plan = self.plan("wfs", platform="darwin", app_dirs=dirs)
         self.assertEqual(plan[0], "notice")
         self.assertIn(os.path.join(dirs[0], "WireFrameShape.app", "Contents", "MacOS", "wfs-mcp-server"), plan[2])
-        self.assertIn("/wireframe-setup", plan[2])
+        self.assertIn("/wireframe:init", plan[2])
         self.assertEqual(config.mac_app_dirs({"HOME": "/h"}), ["/Applications", "/h/Applications"])
 
     def test_room_mode_resolves_the_bare_default_name_the_same_way(self):
@@ -296,7 +296,7 @@ class WorkMode(common.TempCase):
 
     def test_work_servers(self):
         self.assertEqual(self.plan("wfs")[0], "notice")         # no bridge anywhere: a server that says how to set it
-        self.assertIn("wireframe-setup", self.plan("wfs")[2])
+        self.assertIn("/wireframe:init", self.plan("wfs")[2])
         cli = program(self.tmp, "wfs-mcp-server")
         worksetup.apply({"wfs_server": cli}, self.env)
         self.assertEqual(self.plan("wfs"), ("exec", [cli]))
@@ -365,7 +365,7 @@ class WorkMode(common.TempCase):
         res = worksetup.check(self.work, self.env)
         self.assertEqual(res["mode"], "work")
         self.assertFalse(res["ready"])
-        self.assertTrue(any("wireframe-setup" in t for t in res["todo"]))
+        self.assertTrue(any("wireframe:init" in t for t in res["todo"]))
         self.assertFalse(res["servers"]["wfe"]["app_running"])
         os.makedirs(os.path.join(self.tmp, "run", "wireframe"))
         app = FakeWfe(os.path.join(self.tmp, "run", "wireframe", "mcp.sock"))

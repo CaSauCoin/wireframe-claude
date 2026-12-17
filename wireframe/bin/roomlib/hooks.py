@@ -156,7 +156,7 @@ def _project(event, ev):
 
 
 def _inbox(event, ev):
-    """No room and no project: the PO's /pm words are kept for `pm init` (pmlib/inbox.py). Never raises."""
+    """No room and no project: the PO's /wireframe:pm and /wireframe:init words are kept for `pm init` (pmlib/inbox.py). Never raises."""
     cwd = ev.get("cwd")
     if event != "UserPromptSubmit" or not isinstance(cwd, str) or not cwd or os.path.isfile(os.path.join(cwd, "room.json")):
         return

@@ -56,6 +56,18 @@ class HookTests(InboxCase):
         self.assertNotIn(FAKE_KEY, text)
         self.assertIn("[REDACTED:sk_key]", text)
 
+    def test_the_init_command_words_are_kept_but_a_bare_init_is_not(self):
+        self.hook("/wireframe:init a wall box for a sensor")
+        [name] = self.files()
+        self.assertEqual(json.loads(read(os.path.join(self.inbox_dir(), name)))["text"], "/wireframe:init a wall box for a sensor")
+        for n in self.files():
+            os.unlink(os.path.join(self.inbox_dir(), n))
+        for p in ("/init a wall box", "/init", "/wireframe:initx a", "/wireframe:init-now a", "hello /wireframe:init"):
+            self.hook(p)
+        self.assertEqual(self.files(), [])
+        self.hook("/wireframe:init", session="b")
+        self.assertEqual(len(self.files()), 1)
+
     def test_other_prompts_are_not_kept(self):
         for p in ("/pm-status", "/wireframe:pm-status", "/pmx a", "hello /pm", "make a lamp", "", "/pm-status now"):
             self.hook(p)
@@ -103,9 +115,45 @@ class InitTakesTests(InboxCase):
         self.assertTrue(any(e.get("action") == "hlr.add" for e in led))
         self.assertIn("hlr: 001", self.ok("status"))
 
+    def test_init_makes_hlr_001_from_the_init_command_words(self):
+        self.hook("/wireframe:init a wall box for a sensor, 10 mm deep")
+        out = self.ok("init", "--product", "WB")
+        self.assertIn("HLR 001", out)
+        [name] = os.listdir(os.path.join(self.proj, "pm", "hlr"))
+        text = read(os.path.join(self.proj, "pm", "hlr", name))
+        self.assertTrue(text.endswith("\n\n> a wall box for a sensor, 10 mm deep\n"), repr(text))
+        self.assertNotIn("wireframe:init", text)
+
+    def test_the_orchestrator_control_words_are_never_a_requirement(self):
+        for words in ("/wireframe:pm status", "/wireframe:pm check", "/wireframe:pm resume m1", "/wireframe:pm STOP", "/pm status"):
+            self.hook(words)
+        out = self.ok("init", "--product", "WB")
+        self.assertIn("no /wireframe:pm words found", out)
+        self.assertEqual(self.state()["hlr"], [])
+
+    def test_a_requirement_that_starts_with_a_control_word_is_kept(self):
+        self.hook("/wireframe:pm check the humidity every minute and show it on a small screen")
+        out = self.ok("init", "--product", "WB")
+        self.assertIn("HLR 001", out)
+
+    def test_the_hook_and_pm_init_share_one_folder_when_only_the_hook_has_the_plugin_data_dir(self):
+        # Claude Code sets CLAUDE_PLUGIN_DATA for hooks, not for the PM's Bash calls (seen in a real run, 2026-12-17).
+        self.env["CLAUDE_PLUGIN_DATA"] = os.path.join(self.tmp, "plugin-data")
+        self.hook("/wireframe:pm a wall box for a sensor")
+        del self.env["CLAUDE_PLUGIN_DATA"]
+        out = self.ok("init", "--product", "WB")
+        self.assertIn("HLR 001", out)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "plugin-data")))
+
+    def test_a_bare_init_is_not_words(self):
+        self.hook("/init a wall box")
+        out = self.ok("init", "--product", "WB")
+        self.assertIn("no /wireframe:pm words found", out)
+        self.assertEqual(self.state()["hlr"], [])
+
     def test_init_without_words_says_so(self):
         out = self.ok("init")
-        self.assertIn('no /pm words found: add the HLR with pm hlr add --text "..."', out)
+        self.assertIn('no /wireframe:pm words found: add the HLR with pm hlr add --text "..."', out)
         self.assertEqual(self.state()["hlr"], [])
 
     def test_only_the_same_folder_and_the_last_two_hours_count(self):
@@ -114,7 +162,7 @@ class InitTakesTests(InboxCase):
         self.put(time.time() - 60, text="/pm for the other folder", cwd=other)
         stale = self.put(time.time() - 3 * 3600, text="/pm too old")
         out = self.ok("init")
-        self.assertIn("no /pm words found", out)
+        self.assertIn("no /wireframe:pm words found", out)
         self.assertEqual(len(self.files()), 2)
         self.assertTrue(os.path.exists(stale))
 

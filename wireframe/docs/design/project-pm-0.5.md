@@ -43,7 +43,7 @@ cost, but only with the PO's words.
 | Tier | Where | Holds | Never holds |
 |---|---|---|---|
 | Project | `<project>/pm/` (versionable, shareable with the project) | Everything about this product | Secrets |
-| User | `$CLAUDE_PLUGIN_DATA/pm/`, else `$XDG_DATA_HOME/wireframe/pm/` (`~/.local/share/...`) | Metrics of past jobs (for estimates); lessons | Design content, the PO's words, secrets |
+| User | `$XDG_DATA_HOME/wireframe/pm/` (`~/.local/share/...`); not `$CLAUDE_PLUGIN_DATA`, which the PM's Bash calls never see | Metrics of past jobs (for estimates); lessons | Design content, the PO's words, secrets |
 
 ### 2.2 The project folder
 

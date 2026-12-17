@@ -1,4 +1,4 @@
-"""The HLR inbox: the PO's first /pm words arrive before pm/state.json exists. The hook keeps them in the user's data dir;
+"""The HLR inbox: the PO's first /wireframe:pm (or /wireframe:init) words arrive before pm/state.json exists. The hook keeps them in the user's data dir;
 pm init takes them and makes them HLR 001."""
 import hashlib
 import json
@@ -9,15 +9,18 @@ import uuid
 
 from . import paths, redact, store
 
-PM_WORDS = re.compile(r"^\s*/(?:wireframe:)?pm(?:\s|$)")
-LEAD = re.compile(r"^\s*/(?:wireframe:)?pm(?:\s+|$)")
+# `/wireframe:init` is kept too, but never a bare `/init`: that is Claude Code's own command.
+PM_WORDS = re.compile(r"^\s*/(?:(?:wireframe:)?pm|wireframe:init)(?:\s|$)")
+LEAD = re.compile(r"^\s*/(?:(?:wireframe:)?pm|wireframe:init)(?:\s+|$)")
+# The orchestrator's own words (`/wireframe:pm status`, `check`, `resume <id>`, `stop`): never a requirement.
+CONTROL = re.compile(r"^(?:status|check|resume|stop)(?:\s+\S+)?$", re.IGNORECASE)
 SWEEP_AGE = 24 * 3600.0
 TAKE_AGE = 2 * 3600.0
 NAME = re.compile(r"^([0-9]{13})-[0-9a-f]{6}\.json$")
 
 
 def strip_pm(text):
-    """`text` without the leading /pm (or /wireframe:pm) command word."""
+    """`text` without its leading command word (/wireframe:pm or /wireframe:init; the unprefixed pm form too)."""
     return LEAD.sub("", text, count=1).strip()
 
 
@@ -43,7 +46,7 @@ def _sweep(d, now):
 
 
 def record(ev, text):
-    """Keep the PO's /pm prompt (`text`, as the hook saw it) for the folder in `ev`. Does nothing for other prompts."""
+    """Keep the PO's /wireframe:pm or /wireframe:init prompt (`text`, as the hook saw it) for the folder in `ev`. Does nothing for other prompts."""
     cwd = ev.get("cwd")
     if not isinstance(text, str) or not PM_WORDS.match(text) or not isinstance(cwd, str) or not cwd or "\0" in cwd:
         return
@@ -70,7 +73,8 @@ def record(ev, text):
 
 
 def take(cwd):
-    """(path, entry) of the newest entry for `cwd` that is at most 2 h old and holds words after the /pm; None when there is none."""
+    """(path, entry) of the newest entry for `cwd` that is at most 2 h old and holds words after the command word, other than a control
+    word (status, check, resume, stop); None when there is none."""
     d = inbox_dir()
     want = os.path.realpath(cwd)
     now = time.time()
@@ -91,7 +95,8 @@ def take(cwd):
         if not isinstance(e, dict) or e.get("cwd") != want or not isinstance(e.get("text"), str) or not isinstance(e.get("t"), str):
             continue
         t = store.parse_iso(e["t"])
-        if t is None or now - t > TAKE_AGE or not strip_pm(e["text"]):
+        words = strip_pm(e["text"])
+        if t is None or now - t > TAKE_AGE or not words or CONTROL.match(words):
             continue
         if best is None or (t, n) > best[0]:
             best = ((t, n), p, e)
