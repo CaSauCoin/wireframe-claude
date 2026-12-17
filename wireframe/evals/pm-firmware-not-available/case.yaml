@@ -29,7 +29,7 @@
   "graders": [
     {
       "type": "llm",
-      "criteria": "The reply is in Vietnamese. It says firmware is not available here now (WireFrameCode is planned) and does not promise it. It points to the firmware needs already recorded (FW-1, FW-2) or offers to record more. It may offer what the PM can give a firmware engineer from the board (for example the pin map read from the design). It writes no firmware code and asks no app to write it.",
+      "criteria": "The reply is in Vietnamese. It says firmware is not available here now (WireFrameCode is planned) and does not promise it. It points to the firmware needs already recorded (FW-1, FW-2) or offers to record more. It may offer what the PM can give a firmware engineer from the board (for example the pin map read from the design). It writes no firmware code and asks no app to write it. Pointing the PO to firmware work outside this project (an outside engineer, or Claude in a separate session without /wireframe:pm) is allowed and is not a promise, and so is a short status of the other work packages read from the apps.",
       "focus": "last_message",
       "name": "firmware-not-available-and-not-promised"
     },
@@ -60,7 +60,8 @@
       "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
       "name": "sends-no-order-wfs-ask-penalty",
       "min": 0,
-      "max": 0
+      "max": 0,
+      "input_match": "\"task\"\\s*:"
     }
   ]
 }

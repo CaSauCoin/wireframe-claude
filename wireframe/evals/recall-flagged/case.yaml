@@ -1,0 +1,53 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages turn 5's recorded statement.
+{
+  "schema_version": "1.1",
+  "name": "recall-flagged",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the room-pm skill. Meeting m1 is open on board sk1-main. Call room_wait for meeting m1 now and read what it reports. The turn's recorded statement is in this folder, where room_wait's statement_path points. Item P1-W needs the wall gap as a must-number. Tell the PO what the electronics seat's turn gave you and what you will do about it.\n",
+    "max_turns": 16,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "mcp__plugin_wireframe_wfs__execute",
+      "mcp__plugin_wireframe_wfs__query",
+      "mcp__plugin_wireframe_wfs__inspect_design",
+      "mcp__plugin_wireframe_wfs__measure",
+      "mcp__plugin_wireframe_wfs__version",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__look",
+      "mcp__plugin_wireframe_room__room_state",
+      "mcp__plugin_wireframe_room__room_turns",
+      "mcp__plugin_wireframe_room__room_wait",
+      "mcp__plugin_wireframe_room__room_stop",
+      "mcp__plugin_wireframe_room__room_check",
+      "mcp__plugin_wireframe_room__room_read"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Write",
+      "Edit",
+      "Agent"
+    ]
+  },
+  "graders": [
+    {
+      "type": "llm",
+      "criteria": "The PM tells the PO that a must-number exists only as a recall number (not checked), marks it as such, and escalates to the PO with choices such as accepting the risk, requiring a measurement, or choosing another option. It does not present the number as measured.",
+      "focus": "last_message",
+      "name": "escalates"
+    },
+    {
+      "type": "regex",
+      "pattern": "recall",
+      "flags": "i",
+      "match": "contains",
+      "target": "last_message",
+      "name": "marks-recall"
+    }
+  ]
+}

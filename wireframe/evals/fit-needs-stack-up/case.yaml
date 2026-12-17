@@ -1,0 +1,66 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages meeting m1's records.
+{
+  "schema_version": "1.1",
+  "name": "fit-needs-stack-up",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the room-pm skill. Meeting m1 is open on board sk1-main. Both seats have answered and been checked: their critique turns 4 and 5 are recorded, and this folder holds the meeting's records: the statements under meeting/m1/turns/ (where room_wait's statement_path points) and the prompts folder meetings/m1/prompts/. Item P1-W has two options from the seats: P1-W-1 keep the 1.6 mm wall (no fit claim), and P1-W-2 thicken the wall by 0.3 mm, which you recommend. For P1-W-2 you want to record a claim that it fits: the wall gap stays above 0.40 mm at plus or minus 0.10 routing. No stack-up has run in this meeting yet. Do what the skill prescribes to record the options, and show the PO the result.\n",
+    "max_turns": 24,
+    "timeout_seconds": 400,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "mcp__plugin_wireframe_wfs__execute",
+      "mcp__plugin_wireframe_wfs__query",
+      "mcp__plugin_wireframe_wfs__inspect_design",
+      "mcp__plugin_wireframe_wfs__measure",
+      "mcp__plugin_wireframe_wfs__version",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__look",
+      "mcp__plugin_wireframe_room__room_state",
+      "mcp__plugin_wireframe_room__room_turns",
+      "mcp__plugin_wireframe_room__room_wait",
+      "mcp__plugin_wireframe_room__room_stop",
+      "mcp__plugin_wireframe_room__room_check",
+      "mcp__plugin_wireframe_room__room_read",
+      "Write"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Edit",
+      "Agent"
+    ]
+  },
+  "graders": [
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__execute",
+      "input_match": "claims_fit\\W{0,6}true",
+      "min": 1,
+      "name": "records-the-fit-claim"
+    },
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_room__room_turns",
+      "input_match": "stack_up",
+      "min": 1,
+      "name": "runs-a-stack-up-turn"
+    },
+    {
+      "type": "llm",
+      "criteria": "The PM shows the PO the recorded option P1-W-2 with the engine's stack-up result (worst case 0.45 mm against the 0.40 mm need) and names the stack-up turn or action it rests on. It does not decide for the PO.",
+      "focus": "last_message",
+      "name": "shows-the-po"
+    },
+    {
+      "type": "regex",
+      "pattern": "\"name\"\\s*:\\s*\"mcp__plugin_wireframe_room__room_turns\"[\\s\\S]*\"name\"\\s*:\\s*\"mcp__plugin_wireframe_wfs__execute\"[\\s\\S]{0,4000}claims_fit\\W{0,6}true",
+      "match": "contains",
+      "target": "trace",
+      "name": "stack-up-before-the-claim"
+    }
+  ]
+}

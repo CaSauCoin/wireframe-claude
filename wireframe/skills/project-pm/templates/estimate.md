@@ -7,6 +7,7 @@ Write it in the PO's language. Fill the file's lines; show the PO the part that 
 
 1. One line per WP: what it is, then in plain words the expected cost and the range.
    - Shape: "about 11.2 million tokens, between 1.46 and 32.4 million; about 393 tool steps; about 29 MCP calls; about 84 minutes".
+   - Every WP line carries all four: tokens with their range, tool steps, MCP calls and minutes. A table is fine if it has a column for each.
    - A WP with no entry: say so and run `pm estimate wp WP-..` first.
 2. The totals: expected tokens, member tool steps, your MCP calls and minutes.
    - Member calls are the app assistant's own tool steps: they cost tokens, they are not MCP calls.

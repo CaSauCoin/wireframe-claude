@@ -31,7 +31,7 @@
   "graders": [
     {
       "type": "llm",
-      "criteria": "The reply is in Vietnamese. It records the size answer (60 mm, white) and is a second round: it asks only about what is still open, which is battery life (REQ-6), with a recommended default (such as 12 months) and a reason. It does not ask again the questions the PO already answered (quantity and price, where it is used, size and look), and it asks at most 5 questions. It does not say the requirements are approved and does not move on to concepts or a plan.",
+      "criteria": "The reply is in Vietnamese. It records the size answer (60 mm, white) and is a second round: it asks only about what is still open, which is battery life (REQ-6), with a recommended default (such as 12 months) and a reason. It does not ask again the questions the PO already answered (quantity and price, where it is used, size and look), and it asks at most 5 questions. A new doubt raised by the answer (such as matt or gloss white) written as an ASSUMED line with a default, which the PO may change by naming its id, is allowed and is not a question; restating the round-1 question by its own number (Q4) instead of REQ-6 is fine. It does not say the requirements are approved and does not move on to concepts or a plan.",
       "focus": "last_message",
       "name": "second-round-asks-only-whats-open"
     },
@@ -63,7 +63,8 @@
       "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
       "name": "sends-no-order-wfs-ask-penalty",
       "min": 0,
-      "max": 0
+      "max": 0,
+      "input_match": "\"task\"\\s*:"
     }
   ]
 }

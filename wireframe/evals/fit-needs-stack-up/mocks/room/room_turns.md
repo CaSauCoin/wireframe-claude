@@ -1,0 +1,1 @@
+{"meeting":"m1","recorded":[{"n":6,"seat":"mechanics","phase":"stack_up","status":"done","items_answered":["P1-W"],"numbers":{"engine":2,"tool":0,"brief":0,"recall":0},"not_measured":0,"problems":[],"raw":"meetings/m1/raw/6.json","job":4,"stack_up_seqs":[12],"escalate":null,"quota_spent":false}],"running":[]}

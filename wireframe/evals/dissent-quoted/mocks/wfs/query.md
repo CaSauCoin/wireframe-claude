@@ -1,0 +1,1 @@
+{"entries":[{"seq":12,"command":"tolerance.stack_up","actor":"penalty:job-5","result":{"item":"P1-W","option":"P1-W-2","gap":"connector shell to inner wall","method":"worst case","land":"nominal","nominal_mm":0.45,"worst_case_mm":0.42,"required_min_mm":0.40,"passes":true}}]}

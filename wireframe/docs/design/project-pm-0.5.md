@@ -1,6 +1,6 @@
 # project-pm 0.5.0: design
 
-Status: DRAFT for the owner's review, 2026-12-17. Nothing here is built yet.
+Status: approved by the owner on 2026-12-17 and built in 0.5.0 (stages S1 to S6).
 
 0.4.0 has a PM that plans work for WireFrameEDA's and WireFrameShape's Penalty, checks the results with the
 apps' engines and reports per requirement. The owner's review of 0.4.0 found these gaps:

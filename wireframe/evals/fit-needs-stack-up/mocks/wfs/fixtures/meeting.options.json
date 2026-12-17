@@ -1,0 +1,1 @@
+{"meeting_id":"m1","item":"P1-W","recorded":true,"options":[{"id":"P1-W-1","claims_fit":false},{"id":"P1-W-2","claims_fit":true,"stack_up":{"turn":6,"action":12,"method":"worst case","nominal_mm":0.60,"worst_case_mm":0.45,"required_min_mm":0.40,"margin_mm":0.05,"passes":true}}],"recommendation":{"option":"P1-W-2"}}

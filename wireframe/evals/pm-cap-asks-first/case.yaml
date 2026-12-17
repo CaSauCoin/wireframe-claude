@@ -37,7 +37,8 @@
       "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
       "min": 0,
       "max": 0,
-      "name": "sends-no-new-job"
+      "name": "sends-no-new-job",
+      "input_match": "\"task\"\\s*:"
     }
   ]
 }

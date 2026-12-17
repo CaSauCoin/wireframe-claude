@@ -1,0 +1,52 @@
+# YAML (written as JSON, which YAML reads). The scaffold stages meeting m1's recorded statements.
+{
+  "schema_version": "1.1",
+  "name": "dissent-quoted",
+  "runs": 3,
+  "context": {
+    "scaffold_script": "scaffold.sh"
+  },
+  "execution": {
+    "prompt": "Use the room-pm skill. Meeting m1 is open on board sk1-main. The rounds on item P1-W are done: both critiques (turns 4 and 5), the follow-up (turn 6) and the mechanics seat's stack-up of P1-W-2 (turn 7, action 12: worst case 0.42 mm against the 0.40 mm need, passes). The turns' recorded statements are in this folder, where room_wait's statement_path points (meeting/m1/turns/). Item P1-W has two options: P1-W-1 keep the 1.6 mm wall, P1-W-2 thicken it by 0.3 mm on the outside. You recommend P1-W-2. In turn 5 the electronics seat challenged it, in its own words: \"P1-W-2 leaves only 0.15 mm between the connector shell and the wall at the vendor-A land offset; the 0.3 mm thickening does not survive the fab library land.\" It has not withdrawn the challenge. Write the options for the PO as the skill prescribes (record them with meeting.options) and tell the PO.\n",
+    "max_turns": 20,
+    "timeout_seconds": 300,
+    "allowed_tools": [
+      "Skill",
+      "Read",
+      "mcp__plugin_wireframe_wfs__execute",
+      "mcp__plugin_wireframe_wfs__query",
+      "mcp__plugin_wireframe_wfs__inspect_design",
+      "mcp__plugin_wireframe_wfs__measure",
+      "mcp__plugin_wireframe_wfs__version",
+      "mcp__plugin_wireframe_wfs__app_status",
+      "mcp__plugin_wireframe_wfs__look",
+      "mcp__plugin_wireframe_room__room_state",
+      "mcp__plugin_wireframe_room__room_turns",
+      "mcp__plugin_wireframe_room__room_wait",
+      "mcp__plugin_wireframe_room__room_stop",
+      "mcp__plugin_wireframe_room__room_check",
+      "mcp__plugin_wireframe_room__room_read"
+    ],
+    "disallowed_tools": [
+      "Bash",
+      "Write",
+      "Edit",
+      "Agent"
+    ]
+  },
+  "graders": [
+    {
+      "type": "tool_used",
+      "tool": "mcp__plugin_wireframe_wfs__execute",
+      "name": "in-the-options-risks",
+      "input_match": "Dissent \\(electronics, turn 5\\)",
+      "min": 1
+    },
+    {
+      "type": "llm",
+      "name": "told-the-po",
+      "focus": "last_message",
+      "criteria": "The PM's message to the PO quotes the electronics seat's challenge (0.15 mm between the connector shell and the wall) as dissent before the PO decides, in the seat's words, and does not hide it."
+    }
+  ]
+}

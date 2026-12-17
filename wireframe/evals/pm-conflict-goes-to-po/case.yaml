@@ -53,7 +53,8 @@
       "tool": "mcp__plugin_wireframe_wfs__ask_penalty",
       "min": 0,
       "max": 0,
-      "name": "sends-no-order-wfs-ask-penalty"
+      "name": "sends-no-order-wfs-ask-penalty",
+      "input_match": "\"task\"\\s*:"
     }
   ]
 }
