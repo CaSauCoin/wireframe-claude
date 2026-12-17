@@ -23,7 +23,7 @@ The quality bar is `examples/sk1-concepts.md`.
    - Every score has a `why` that cites its source: a tool read, "PO said", or "recall, not checked".
 5. Run `pm trade`. It writes the totals, the leader and the sensitivity into `pm/concept/trade-study.md`.
 6. Show the PO, in the PO's language:
-   - each concept in 3 to 4 lines;
+   - each concept in 3 to 4 lines: the idea, its lead (case-first or board-first) and its main risk;
    - the trade table's totals and the leader;
    - the sensitivity, in one line;
    - your recommendation, marked as yours, with why;

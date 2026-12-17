@@ -32,6 +32,7 @@ The quality bar is `examples/sk1-requirements.md`.
    - Show the table's ASSUMED lines. The PO changes one by naming its id.
    - The PO may answer "ok" to take every default.
    - In the first round, one of the questions is the web question (see `phases/discover.md`), when `web_research` is `ask`.
+   - Count the questions before you send. Past five, the rest become ASSUMED lines. No question rides outside the count ("one more for later" is a sixth question).
 5. After the PO answers, log the round in the file's "Clarifications" section: `### Round N (date)`, then each question with its answer and the ledger id of the PO's words.
 6. Update the table and `state.reqs`. Ask the next round only about what is still open.
 7. Never ask again what the PO answered.
