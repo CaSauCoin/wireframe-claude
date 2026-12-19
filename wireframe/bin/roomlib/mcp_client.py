@@ -44,7 +44,7 @@ class McpClient:
             raise McpError("cannot start %s: %s" % (argv[0], e))
         self._r = jsonio.LineReader(self.proc.stdout.fileno())
         self._w = self.proc.stdin.fileno()
-        self._handshake(timeout)
+        self._handshake_or_close(timeout)
 
     def connect_socket(self, path, timeout=10):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -58,7 +58,15 @@ class McpClient:
         self.sock = s
         self._r = jsonio.LineReader(s.fileno())
         self._w = s.fileno()
-        self._handshake(timeout)
+        self._handshake_or_close(timeout)
+
+    def _handshake_or_close(self, timeout):
+        """A connection whose handshake fails is released here: the caller never got a client to close."""
+        try:
+            self._handshake(timeout)
+        except BaseException:
+            self.close()
+            raise
 
     def _handshake(self, timeout):
         res = self._request("initialize", {"protocolVersion": PROTOCOL, "capabilities": {},
@@ -92,6 +100,8 @@ class McpClient:
                     line = self._r.readline(left)
                 except EOFError:
                     raise McpError("the peer closed the connection")
+                except OSError as e:
+                    raise McpError("read failed: %s" % e)
                 except jsonio.Hostile as e:
                     raise McpError("bad frame: %s" % e)
                 if line is None:
@@ -132,7 +142,8 @@ class McpClient:
     def close(self):
         for closer in (lambda: self.sock and self.sock.close(),
                        lambda: self.proc and self.proc.stdin.close(),
-                       lambda: self.proc and self.proc.terminate()):
+                       lambda: self.proc and self.proc.terminate(),
+                       lambda: self.proc and self.proc.stdout.close()):
             try:
                 closer()
             except Exception:

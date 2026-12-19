@@ -1,6 +1,7 @@
 import json
 import unittest
 import os
+import socket
 import sys
 import threading
 import time
@@ -83,13 +84,13 @@ class TurnTests(LaneCase):
         fake, client = self.socket_seat("wfe", {"hang": True})
         r = client.start("task", MEETING)
         job = r.job
-        self.assertEqual(r.status, "running")
+        self.assertEqual(r.status, "running", r.refusal)
         before = fake.total
         s = client.stop(job)
-        self.assertTrue(s.ok)
+        self.assertTrue(s.ok, s.refusal)
         self.assertEqual(s.structured, {"job": job, "stopping": True})
         r = client.poll(job, 1)
-        self.assertEqual(r.status, "stopped")
+        self.assertEqual(r.status, "stopped", r.refusal)
         self.assertEqual(seat_client.reply_to_turn("electronics", r)["status"], "cancelled")
         self.assertGreaterEqual(fake.total - before, 2)         # every call a connection of its own
         self.assertEqual(fake.max_open, 1)
@@ -188,6 +189,42 @@ class TurnTests(LaneCase):
             client.describe()
         self.assertEqual(cx.exception.code, "unreachable")
         self.assertEqual(SeatClient("mechanics", ProcessLane(["/nonexistent/cli", "seat"])).read("design_status").code, "unreachable")
+
+    def test_a_connection_that_fails_its_handshake_is_released(self):
+        path = os.path.join(self.tmp, "hangup.sock")
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(srv.close)
+        srv.bind(path)
+        srv.listen(1)
+
+        def hang_up():
+            c, _ = srv.accept()
+            c.close()
+        t = threading.Thread(target=hang_up)
+        t.start()
+        c = mcp_client.McpClient("t")
+        with self.assertRaises(mcp_client.McpError):
+            c.connect_socket(path, 5)
+        t.join(5)
+        self.assertIsNone(c.sock)           # the socket was closed by the failed connect, not left to the garbage collector
+        c = mcp_client.McpClient("t")
+        with self.assertRaises(mcp_client.McpError):
+            c.start_process([sys.executable, "-c", "pass"], timeout=5)
+        self.assertIsNone(c.proc)
+
+    def test_a_closed_process_client_releases_its_pipes(self):
+        d, client = self.process_seat("wfs")
+        c = ProcessLane(client.lane.argv).open()
+        proc = c.proc
+        c.close()
+        self.assertTrue(proc.stdin.closed and proc.stdout.closed)
+
+    def test_closing_a_fake_seat_ends_all_its_threads(self):
+        fake, client = self.socket_seat("wfe", {"hang": True})
+        self.assertTrue(client.start("task", MEETING).ok)
+        fake.close()
+        self.assertFalse(fake._accepter.is_alive())
+        self.assertFalse([t for t in fake.threads if t.is_alive()])
 
     def test_the_client_never_calls_a_tool_the_lane_does_not_have(self):
         fake, client = self.socket_seat("wfe")

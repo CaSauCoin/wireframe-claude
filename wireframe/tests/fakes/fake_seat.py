@@ -240,21 +240,35 @@ class FakeSeat:
         self.max_open = 0
         self.total = 0
         self.lock = threading.Lock()
+        self.conns = set()           # the accepted sockets still open, so close() can end their threads
+        self.threads = []            # the accept thread and every serve thread, so close() can wait for them
         self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         if os.path.exists(path):
             os.unlink(path)
         self.srv.bind(path)
         self.srv.listen(8)
+        self.srv.settimeout(0.05)    # the accept loop wakes to see `stopped`: the listener is never closed under a thread
         self.stopped = False
-        threading.Thread(target=self._accept, daemon=True).start()
+        self._accepter = threading.Thread(target=self._accept, daemon=True)
+        self._accepter.start()
 
     def _accept(self):
         while not self.stopped:
             try:
                 c, _ = self.srv.accept()
+            except socket.timeout:
+                continue
             except OSError:
                 return
-            threading.Thread(target=self._serve, args=(c,), daemon=True).start()
+            c.settimeout(None)
+            t = threading.Thread(target=self._serve, args=(c,), daemon=True)
+            with self.lock:
+                if self.stopped:
+                    c.close()
+                    return
+                self.conns.add(c)
+                self.threads.append(t)
+                t.start()
 
     def _serve(self, c):
         f = c.makefile("rwb")
@@ -281,6 +295,11 @@ class FakeSeat:
         finally:
             with self.lock:
                 self.open_now -= 1
+                self.conns.discard(c)
+            try:
+                f.close()
+            except OSError:
+                pass
             c.close()
 
     def requests(self):
@@ -291,12 +310,25 @@ class FakeSeat:
             return [json.loads(x) for x in f]
 
     def close(self):
-        self.stopped = True
+        """Ends the listener, every connection and every thread of this fake before it returns, so that no thread of it
+        outlives the test (and its folder) or meets a descriptor number a later test has been given."""
+        with self.lock:
+            self.stopped = True
+        self._accepter.join(5)
         try:
             self.srv.close()
             os.unlink(self.path)
         except OSError:
             pass
+        with self.lock:
+            live, threads = list(self.conns), list(self.threads)
+        for c in live:
+            try:
+                c.shutdown(socket.SHUT_RDWR)      # a thread blocked reading its client's next line sees the end
+            except OSError:
+                pass
+        for t in threads:
+            t.join(5)
 
 
 def main():
